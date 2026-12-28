@@ -5,6 +5,7 @@ import { Mech, gunMesh } from './models.js';
 import { Build, makeMaterial, mesh } from './kit.js';
 import { groundOf, crateMesh, BITS } from './arena.js';
 import { canvas, tex } from './textures.js';
+import { billboard } from './ads.js';
 import { Fx } from './fx.js';
 
 const PI = Math.PI;
@@ -23,7 +24,7 @@ export class Hangar {
     for (const [x, z, r] of [[-232, -150, .2], [-196, -166, -.1], [214, -150, .1]]) b.at([x, 0, z], [0, r, 0], 1, () => b.box(46, 34, 34, 'olive', [0, 17, 0], null, 1.6).box(48, 4, 36, 'gun', [0, 17, 0], null, .8).box(10, 5, 36, 'steel', [0, 27, 0], null, .8)); b.box(40, 28, 30, 'olive', [-214, 48, -156], [0, .4, 0], 1.6);
     for (const x of [-170, 168]) { b.box(56, 3, 26, 'gun', [x, 24, -60], null, .8); for (const q of [-24, 24]) for (const w of [-10, 10]) b.rod(1.2, 24, 'steel', [x + q, 12, -60 + w], 'y', 8); b.box(14, 10, 10, 'red', [x - 14, 30, -60], null, 1).box(16, 2, 9, 'steel', [x + 10, 26.6, -58], [0, .4, 0], .5); }
     b.tube([[-150, 1, -190], [-110, 1, -110], [-70, 1, -90], [-52, 1, -44], [-22, 1, -40], [4, 1, -90], [40, 1, -205]], 1.5, 'rubber', 70).tube([[190, 1, -190], [120, 1, -120], [70, 1, -70], [96, 1, -30], [168, 1, -52]], 1.5, ['#8b2a1c', 0, .7, 0], 50); person(b, -58, 34, .5); person(b, -128, -40, -.6, ['#c9812f', 0, .8, 0]); person(b, 74, -26, 2.6); person(b, 128, -48, 2.2, ['#c9812f', 0, .8, 0]); person(b, 134, -40, 3.6); s.add(mesh(b.bake(1 / 90), mat)); for (const [x, z, r] of [[-250, -60, .3], [-222, -70, .1], [246, -84, -.3]]) { const m = crateMesh(mat); m.position.set(x, 0, z); m.rotation.y = r; s.add(m); }
-    this.fx = new Fx(s, '#c9c8c2'); this.list = []; this.t = 0; this.last = 0; this.shift = 0;
+    const ad = billboard(0, mat, 138); ad.position.set(0, 74, -186); s.add(ad); this.fx = new Fx(s, '#c9c8c2'); this.list = []; this.t = 0; this.last = 0; this.shift = 0;
   }
   // show: [{ mech, paint, weapon }], one or three machines standing side by side
   set(show, shift) { this.shift = shift; const k = JSON.stringify(show); if (k === this.k) return; this.k = k; for (const m of this.list) m.dispose(); this.list = show.map((o, i) => { const m = new Mech(o); m.px = (i - (show.length - 1) / 2) * 118; m.root.scale.setScalar(show.length > 1 ? .92 : 1.12); this.s.add(m.root); return m; }); }

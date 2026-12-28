@@ -6,6 +6,7 @@ import { Build, makeMaterial, mesh } from './kit.js';
 import { groundMaps, canvas, tex, noise } from './textures.js';
 import { MINE } from './models.js';
 
+import { billboard, LINES } from './ads.js';
 const PI = Math.PI, Y = { axis: 'y' }, oct = (w, d, c) => [[-w / 2 + c, -d / 2], [w / 2 - c, -d / 2], [w / 2, -d / 2 + c], [w / 2, d / 2 - c], [w / 2 - c, d / 2], [-w / 2 + c, d / 2], [-w / 2, d / 2 - c], [-w / 2, -d / 2 + c]];
 const GREY = ['#ffe6c4', 3.3, [-.5, .8, .42]], SKY = ['#8a93a0', '#d9cdb8', '#57504a'];
 export const FLOOR = {
@@ -83,6 +84,7 @@ export class Arena {
     const s = stripes(), k = (...a) => g.add(strip(s, ...a)); k(W / 2, -10, W + 40, 20, 0, 3.7); k(W / 2, H + 10, W + 40, 20, 0, 3.7); k(-10, H / 2, H, 20, 1, 3.7); k(W + 10, H / 2, H, 20, 1, 3.7);
     if (A.zone) { const z = A.zone, d = R() < .5 ? s : dashes(), u = d === s ? 60 : 22, w = d === s ? 13 : 9; for (const q of [-1, 1]) g.add(strip(d, z.x, z.y + q * z.h, z.w * 2 + w, w, 0, .6, u), strip(d, z.x + q * z.w, z.y, z.h * 2 - w, w, 1, .6, u)); }
     [1, 2, 3, 8, 9, 10].forEach((n, i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(92, 32), board((A.seed + i) % BOARDS.length)); m.position.set((n + .5) * W / 12, 33, -21.4); m.receiveShadow = true; g.add(m); });
+    for (const s of [-1, 1]) { const m = billboard((s < 0) === (A.seed % 2 < 1) ? 0 : 1 + A.seed % LINES.length, this.mat); m.position.set(W / 2 + s * 262, 92, -76); m.rotation.x = -.8; g.add(m); } // two big billboards above the wall, one each side of the gate
     this.ground(R, sector(sx, sy));
   }
   ground(R, name) {
