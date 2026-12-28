@@ -20,6 +20,13 @@ export function makeArena(div, gx, gy) {
   const seed = div * 977 + gx * 131 + gy * 31 + 5, kind = kindOf(div, gx, gy);
   for (let n = 0; ; n++) { const a = tryArena(rng(seed + n * 7919), kind); if (a) return Object.assign(a, { seed, kind, gates: [gy > 0, gx < GRID - 1, gy < GRID - 1, gx > 0], floor: FLOORS[(gx + gy * 3 + div * 2) % FLOORS.length] }); }
 }
+// A deathmatch map: the same block of arenas, seen as a diamond. Both halves are mirror images, so neither team has an advantage.
+export const tierOf = (x, y) => x === 1 && y === 1 ? 3 : 2 - Math.abs(x + y - 2);
+const CALM = FLOORS.filter(f => f !== 'lava' && f !== 'dust'); // red ground would hide the red team
+export function makeField(seed, gx, gy) {
+  const i = Math.min(gy * GRID + gx, (GRID - 1 - gy) * GRID + GRID - 1 - gx), t = tierOf(gx, gy), base = seed * 97 + i * 131;
+  for (let n = 0; ; n++) { const a = tryArena(rng(base + n * 7919), t === 3 ? 'guard' : 'field'); if (a) return Object.assign(a, { seed: base, kind: t, gates: [gy > 0, gx < GRID - 1, gy < GRID - 1, gx > 0], floor: CALM[(seed + t * 2 + i) % CALM.length] }); }
+}
 function tryArena(R, kind) {
   const obs = []; let group = 0; const pick = a => a[Math.floor(R() * a.length)];
   const put = (x, y, w, h, k, g) => { obs.push({ x, y, w, h, k, g }, { x: W - x, y: H - y, w, h, k, g: g + 100 }); };
@@ -35,7 +42,7 @@ function tryArena(R, kind) {
   shape(W * (.2 + R() * .1), H * (.24 + R() * .1)); shape(W * (.72 + R() * .08), H * (.24 + R() * .1));
   if (R() < .55) put(W * (.34 + R() * .04), 34, 52, 16, 'tanks', group++); else put(34, H * (.24 + R() * .06), 16, 46, 'tanks', group++);
   for (let i = 0; i < 2; i++) put(W * (.1 + R() * .8), H * (.12 + R() * .36), 25, 25, 'barrels', group++);
-  const mid = pick(kind === 'rich' ? ['turret', 'open'] : kind === 'quiet' ? ['zone', 'open', 'open'] : ['turret', 'zone', 'open']); if (mid === 'turret') obs.push({ x: W / 2, y: H / 2, w: 34, h: 34, k: 'block', g: 99 });
+  const mid = pick(kind === 'guard' ? ['turret'] : kind === 'field' ? ['open'] : kind === 'rich' ? ['turret', 'open'] : kind === 'quiet' ? ['zone', 'open', 'open'] : ['turret', 'zone', 'open']); if (mid === 'turret') obs.push({ x: W / 2, y: H / 2, w: 34, h: 34, k: 'block', g: 99 });
   const gap = (a, b) => Math.max(Math.abs(a.x - b.x) - a.w - b.w, Math.abs(a.y - b.y) - a.h - b.h);
   for (const a of obs) {
     for (const g of GATES) if (gap(a, { x: g.x, y: g.y, w: 70, h: 70 }) < 0) return null;

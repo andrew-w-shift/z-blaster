@@ -31,5 +31,8 @@ export class World {
       }
     });
   }
+  map(d) { return this.rooms[d].map(r => r.ents.filter(e => !e.dead).length); } // how many mechs are in each arena of a division
+  // The list of who destroyed whom: everything in your own arena, and whatever happens to players anywhere in your division.
+  feed(r, k, q, w) { const face = e => ({ id: e.id, name: e.name, tag: e.tag, bot: e.bot ? 1 : 0 }), o = { t: 'feed', a: k && face(k), b: face(q), w }; for (const e of this.all(r.div)) if (e.conn && (e.room === r || q.conn || k?.conn)) e.conn.send(o); }
   count() { return this.rooms.map(list => { let h = 0, n = 0; for (const r of list) { h += r.humans; n += r.ents.length; } return [h, n - h]; }); }
 }

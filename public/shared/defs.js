@@ -21,13 +21,18 @@ export const KINDS = {
   normal: { crates: 4, big: .15, every: [9, 15], want: .8, cap: 2, stay: [20, 45], due: [15, 30] },
   quiet: { crates: 6, big: 0, every: [16, 26], want: .2, cap: 1, stay: [12, 25], due: [30, 60] }
 };
+// Deathmatch. Nothing you own counts: every mech has these levels, and all weapon ammo comes from crates.
+// Arenas get better weapons towards the middle: 0 is where a team starts, 3 is the centre. guns: weapon slots found there
+export const DM = { level: 5, div: 2, skill: .55, sizes: [1, 2, 3, 4], hold: 3.5, time: 360, salt: 'z-blaster-lobby', rounds: 200000, tiers: [
+  { crates: 5, big: 0, every: [14, 22], stay: [2, 6], guns: [3, 4, 5], name: 'Basic weapons' }, { crates: 5, big: .15, every: [14, 22], stay: [3, 7], guns: [5, 6, 3], name: 'Good weapons' },
+  { crates: 6, big: .35, every: [12, 20], stay: [5, 10], guns: [7, 8, 6], name: 'Strong weapons' }, { crates: 8, big: .6, every: [9, 15], stay: [7, 14], guns: [9, 9, 8], name: 'Best weapons' }] };
 export const cashOf = div => 15 + 10 * div;          // the same for credits. Bots drop only this, never what they picked up
 export const deathCost = div => Math.round(salvageOf(div) / 2); // saved salvage you lose when destroyed: always less than a kill pays
 const REPEAT = [1, .66, .4, .33, .25];         // share of the reward by how many kills you are ahead of that player today
 export const repeatPay = ahead => ahead <= 0 ? 1 : REPEAT[ahead] ?? .25 * .75 ** (ahead - 4);
 export const EMPTY = .35;                       // share of wooden crates with nothing inside
 export const LUCKY = .25;                       // share of metal crates with some salvage as well
-export const ITEMS = ['cash', 'repair', 'ammo', 'special', 'salvage'];
+export const ITEMS = ['cash', 'repair', 'ammo', 'special', 'salvage', 'weapon'];
 export const salvageOf = div => [4, 7, 12, 20, 34, 58][div]; // what a destroyed mech pays, before the reward level. Prices climb the same way, so top gear has to come from the higher divisions
 export const COUNTER = 1.3, SP_CD = 6, SP_CARRY = 5, SP_COST = 40;
 

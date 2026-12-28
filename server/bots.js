@@ -25,7 +25,7 @@ export function route(A, x, y, tx, ty) { // next point to walk to
 }
 
 function choose(e, d) { // a sensible weapon for the distance
-  const ok = id => e.arms[id] && (id === 'saw' || e.mag[id] > 0), list = d < 60 ? ['saw', 'shotgun', 'flame', 'shock'] : d < 165 ? ['shock', 'flame', 'shotgun', 'arc', 'gatling', 'rocket', 'gun'] : d < 270 ? ['arc', 'shotgun', 'gatling', 'plasma', 'laser', 'cannon', 'gun'] : ['rail', 'laser', 'rocket', 'cannon', 'gatling', 'plasma', 'gun'];
+  const ok = id => e.arms[id] && (id === 'saw' || e.mag[id] > 0 || !e.inf && e.arms[id].a > 0), list = d < 60 ? ['saw', 'shotgun', 'flame', 'shock'] : d < 165 ? ['shock', 'flame', 'shotgun', 'arc', 'gatling', 'rocket', 'gun'] : d < 270 ? ['arc', 'shotgun', 'gatling', 'plasma', 'laser', 'cannon', 'gun'] : ['rail', 'laser', 'rocket', 'cannon', 'gatling', 'plasma', 'gun'];
   return list.find(ok) || 'gun';
 }
 
@@ -33,7 +33,7 @@ export function think(room, e) {
   const b = e.bot, s = e.s, A = room.A; b.stay -= 1 / 40; b.wt = (b.wt || 0) - 1 / 40; b.dodge = (b.dodge || 0) - 1 / 40;
   if (--b.t <= 0) {
     b.t = 12 + Math.floor(Math.random() * 10); let foe = null, bd = 1e9;
-    for (const q of room.ents) { if (q === e || q.dead || q.prot > .5) continue; const d = Math.hypot(q.s.x - s.x, q.s.y - s.y), see = !cast(A, s.x, s.y, q.s.x, q.s.y); let v = d * (see ? 1 : 1.8); if (q === e.foe && room.tick - e.foeT < 160) v *= .5; if (q === b.foe) v *= .8; if (q.conn && q.div === 0) v *= 1.5; if (v < bd && (see || d < 420)) { bd = v; foe = q; } }
+    for (const q of room.ents) { if (q === e || q.dead || q.prot > .5 || e.team !== undefined && q.team === e.team) continue; const d = Math.hypot(q.s.x - s.x, q.s.y - s.y), see = !cast(A, s.x, s.y, q.s.x, q.s.y); let v = d * (see ? 1 : 1.8); if (q === e.foe && room.tick - e.foeT < 160) v *= .5; if (q === b.foe) v *= .8; if (q.conn && q.div === 0) v *= 1.5; if (v < bd && (see || d < 420)) { bd = v; foe = q; } }
     b.foe = foe; b.see = foe && !cast(A, s.x, s.y, foe.s.x, foe.s.y); b.err = rand(-1, 1) * (.24 * (1 - b.skill) + .02); const weak = e.hp < e.max * .35;
     let go = null; if (b.exit != null && (!A.gates[b.exit])) b.exit = null; if (b.exit == null && b.stay < 0 && !e.bt) { b.exit = room.world.route(room, e); if (b.exit == null) b.stay = rand(5, 10); }
     if (b.exit != null) go = GATES[b.exit]; const free = room.items.filter(c => !room.kept(c, e)), far = c => Math.hypot(c.x - s.x, c.y - s.y), item = free.sort((p, q) => far(p) - far(q))[0], loot = [...room.crates.map(c => [Math.hypot(c.x - s.x, c.y - s.y) + 60, c])].sort((p, q) => p[0] - q[0]), near = loot[0]; b.box = null; b.fetch = false;

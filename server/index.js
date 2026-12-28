@@ -11,6 +11,7 @@ import { Store } from './store.js';
 import { World } from './world.js';
 import { Feuds } from './feuds.js';
 import { bank, health } from './room.js';
+import { Lobbies } from './match.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUB = path.join(ROOT, 'public');
@@ -27,12 +28,13 @@ const VENDOR = [
   [/^\/vendor\/jsm\/((?:postprocessing|shaders|utils|math)\/[A-Za-z0-9]+\.js)$/, m => path.join(NM, 'three', 'examples', 'jsm', m[1])],
   [/^\/vendor\/fonts\/((michroma|share-tech-mono)-latin-400-normal\.woff2)$/, m => path.join(NM, '@fontsource', m[2], 'files', m[1])]
 ];
+const secret = v => typeof v === 'string' ? v.replace(/[\p{C}]/gu, '').trim().slice(0, 40) : ''; // the password of a private server
 const json = (res, o, any) => { const h = { 'content-type': 'application/json', 'cache-control': 'no-store' }; if (any) h['access-control-allow-origin'] = '*'; res.writeHead(200, h); res.end(JSON.stringify(o)); };
 // Your profile file is only for a browser on this PC, on a page this server sent. The Host check stops other sites reaching it through a trick domain.
 const LOOP = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']), local = req => LOOP.has(req.socket.remoteAddress) && /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(req.headers.host || '') && !req.headers['x-forwarded-for'] && !req.headers['cf-connecting-ip'] && (!req.headers.origin || req.headers.origin === 'http://' + req.headers.host) && (!req.headers['sec-fetch-site'] || ['same-origin', 'none'].includes(req.headers['sec-fetch-site']));
 function mine(req, res) {
   if (!local(req)) { res.writeHead(403).end(); return; } if (req.method === 'GET') return json(res, { profile: store.profile(), ...store.server }); if (req.method !== 'PUT') { res.writeHead(405).end(); return; }
-  let body = ''; req.on('data', d => { body += d; if (body.length > 20000) req.destroy(); }); req.on('end', () => { try { const m = JSON.parse(body); if (m.profile && check(m.profile)) store.saveProfile(m.profile); if (m.name) { const n = clean(m.name, 28); if (n) store.set({ name: n }); } if (typeof m.online === 'boolean') store.set({ online: m.online }); if (m.keys && typeof m.keys === 'object') store.set({ keys: m.keys }); json(res, { ok: true }); } catch { res.writeHead(400).end(); } });
+  let body = ''; req.on('data', d => { body += d; if (body.length > 20000) req.destroy(); }); req.on('end', () => { try { const m = JSON.parse(body); if (m.profile && check(m.profile)) store.saveProfile(m.profile); if (m.name) { const n = clean(m.name, 28); if (n) store.set({ name: n }); } if (typeof m.online === 'boolean') store.set({ online: m.online }); if (typeof m.password === 'string') store.set({ password: secret(m.password) }); if (m.keys && typeof m.keys === 'object') store.set({ keys: m.keys }); json(res, { ok: true }); } catch { res.writeHead(400).end(); } });
 }
 const server = http.createServer((req, res) => {
   let p; try { p = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { res.writeHead(400).end(); return; }
@@ -49,10 +51,11 @@ const server = http.createServer((req, res) => {
   });
 });
 
-const conns = new Set(), world = new World(new Feuds(store.read('feuds.json'), o => store.later('feuds.json', o)));
-const info = () => ({ game: 'tidewreck', v: VERSION, name: store.server.name, players: [...conns].filter(c => c.ent).length, div: world.count() });
+const conns = new Set(), world = new World(new Feuds(store.read('feuds.json'), o => store.later('feuds.json', o))), lobbies = new Lobbies();
+const info = () => ({ game: 'tidewreck', v: VERSION, name: store.server.name, lock: !!store.server.password, players: [...conns].filter(c => c.ent).length, div: world.count(), dm: lobbies.open(), codes: lobbies.codes() }); // codes are scrambled: you can check one you have, but not read them
 class Conn {
-  constructor(ws) { this.ws = ws; this.pilot = null; this.ent = null; this.budget = 150; this.chatT = 0; }
+  constructor(ws) { this.ws = ws; this.pilot = null; this.ent = null; this.budget = 150; this.chatT = 0; this.tries = 0; this.in = false; }
+  get open() { return this.in || !store.server.password; } // may this player see and use the server?
   leave() { const [n, s] = out(this); this.send({ t: 'out', n, s }); }
   raw(s) { if (this.ws.readyState === 1 && this.ws.bufferedAmount < 1 << 20) this.ws.send(s); }
   send(o) { this.raw(JSON.stringify(o)); }
@@ -64,13 +67,14 @@ function out(c) { const e = c.ent; if (!e) return [0, 0]; const n = bank(e); c.s
 const num = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : 0;
 const H = {
   enter(c, m) {
-    if (c.ent) return; const p = check(m.p); if (!p) return c.send({ t: 'refused', m: 'This server did not accept your profile, because some of its values are not possible.' });
+    if (c.ent) return; lobbies.drop(c); if (store.server.password && secret(m.w) !== store.server.password) { c.send({ t: 'refused', lock: 1, m: m.w ? 'Wrong password.' : 'This server is private. You need its password.' }); if (m.w && ++c.tries >= 5) c.ws.close(); return; } const p = check(m.p); if (!p) return c.send({ t: 'refused', m: 'This server did not accept your profile, because some of its values are not possible.' });
     for (const o of conns) if (o !== c && o.pilot?.id === p.id && o.ent) { out(o); o.send({ t: 'kicked' }); }
-    const e = world.enter({ name: p.name, tag: p.tag, mech: p.mech, rating: p.rating, paint: p.paint, arms: p.arms, armor: p.armor, shield: p.shield, special: p.special, conn: c, pilot: p }, m.d); if (!e) return c.send({ t: 'refused', m: 'All arenas in your division are full. Try again in a moment.' }); c.pilot = p; c.name = p.name; c.ent = e; c.since = Date.now();
+    const e = world.enter({ name: p.name, tag: p.tag, mech: p.mech, rating: p.rating, paint: p.paint, arms: p.arms, armor: p.armor, shield: p.shield, special: p.special, conn: c, pilot: p }, m.d); if (!e) return c.send({ t: 'refused', m: 'All arenas in your division are full. Try again in a moment.' }); c.pilot = p; c.name = p.name; c.ent = e; c.in = true; c.since = Date.now();
   },
   exit(c) { const e = c.ent; if (e && !e.dead && e.bt > 0) return c.send({ t: 'busy' }); c.leave(); }, // no leaving in the middle of a fight
-  scores(c) { c.send({ t: 'scores', list: store.top() }); },
-  chat(c, m) { const s = typeof m.m === 'string' ? m.m.replace(/[\p{C}]/gu, '').trim().slice(0, 140) : '', n = clean(m.n, 16) || 'Player'; if (!s || Date.now() < c.chatT) return; c.chatT = Date.now() + 700; const o = JSON.stringify({ t: 'chat', n: c.ent ? c.pilot.name : n, m: s }); for (const q of conns) q.raw(o); }
+  lobby(c, m) { lobbies.handle(c, m); },
+  scores(c) { if (c.open) c.send({ t: 'scores', list: store.top() }); },
+  chat(c, m) { if (!c.open && !c.lobby) return; const s = typeof m.m === 'string' ? m.m.replace(/[\p{C}]/gu, '').trim().slice(0, 140) : '', n = clean(m.n, 16) || 'Player'; if (!s || Date.now() < c.chatT) return; c.chatT = Date.now() + 700; const o = JSON.stringify({ t: 'chat', n: c.lobby ? c.who.name : c.ent ? c.pilot.name : n, m: s }); if (c.lobby) return lobbies.chat(c, o); for (const q of conns) if (q.open && !q.lobby) q.raw(o); }
 };
 
 const wss = new WebSocketServer({ server, maxPayload: 8192 }); wss.on('error', () => {}); // players connect from their own PC's page, so any origin is allowed
@@ -78,17 +82,17 @@ wss.on('connection', ws => {
   const c = new Conn(ws); conns.add(c); ws.alive = true; ws.on('pong', () => { ws.alive = true; }); ws.on('error', () => {}); c.send({ t: 'hi', name: store.server.name });
   ws.on('message', raw => {
     if (--c.budget < 0) { if (c.budget < -400) ws.terminate(); return; } let m; try { m = JSON.parse(raw); } catch { return; }
-    if (Array.isArray(m)) { if (c.ent?.room && Number.isSafeInteger(m[0])) c.ent.room.input(c.ent, [m[0], num(m[1], 0, 511) | 0, num(m[2], 0, 9) | 0, num(m[3], 0, 14), num(m[4], -4, 4)]); return; } // [number, buttons, weapon slot, view delay in ticks, aim angle]
+    if (Array.isArray(m)) { const e = c.ent || c.fighter; if (e?.room && Number.isSafeInteger(m[0])) e.room.input(e, [m[0], num(m[1], 0, 511) | 0, num(m[2], 0, 9) | 0, num(m[3], 0, 14), num(m[4], -4, 4)]); return; } // [number, buttons, weapon slot, view delay in ticks, aim angle]
     if (!m || typeof m !== 'object') return; if (m.t === 'ping') return c.send({ t: 'pong', c: m.c }); if (typeof m.t === 'string' && Object.hasOwn(H, m.t)) H[m.t](c, m);
   });
-  ws.on('close', () => { conns.delete(c); out(c); });
+  ws.on('close', () => { conns.delete(c); lobbies.drop(c); out(c); });
 });
 setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) ws.terminate(); else { ws.alive = false; ws.ping(); } } }, 15000).unref();
 setInterval(() => { for (const c of conns) { c.budget = Math.min(150, c.budget + 160); if (c.ent && (c.ent.unsaved || (Date.now() - c.since) > 30000)) c.save(); } }, 2000);
 
 /* ---------- fixed-rate simulation ---------- */
 let last = performance.now(), acc = 0;
-setInterval(() => { const n = performance.now(); acc = Math.min(.25, acc + (n - last) / 1000); last = n; while (acc >= DT) { acc -= DT; world.step(); } }, 8);
+setInterval(() => { const n = performance.now(); acc = Math.min(.25, acc + (n - last) / 1000); last = n; while (acc >= DT) { acc -= DT; world.step(); lobbies.step(); } }, 8);
 
 const home = p => 'http://localhost:' + p;
 function show() { if (!OPEN) return; const [c, ...a] = process.platform === 'win32' ? ['rundll32', 'url.dll,FileProtocolHandler', home(port)] : [process.platform === 'darwin' ? 'open' : 'xdg-open', home(port)]; spawn(c, a, { stdio: 'ignore', detached: true }).on('error', () => {}).unref(); }

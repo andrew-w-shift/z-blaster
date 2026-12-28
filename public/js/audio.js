@@ -17,16 +17,18 @@ export function unlock() { // browsers only allow sound after the first click or
   setHeat(heat, true); if (saved.music > 0) music();
 }
 
-export function play(name, vol = 1, pan = 0) {
+// rate: a fixed pitch. Then the same recording is used every time, so a row of them makes a tune.
+export function play(name, vol = 1, pan = 0, rate = 0) {
   if (name === 'homing') name = 'rocket'; const L = clips[name]; if (!ac || ac.state !== 'running' || !L?.length || vol < .02 || live >= MAX) return;
-  const t = ac.currentTime; if (t - (lastAt[name] || 0) < .03) return; lastAt[name] = t;
-  let i = Math.floor(Math.random() * L.length); if (L.length > 1 && i === last[name]) i = (i + 1) % L.length; last[name] = i; // never the same version twice in a row
-  const s = ac.createBufferSource(), g = ac.createGain(), p = ac.createStereoPanner(); s.buffer = L[i]; s.playbackRate.value = .95 + Math.random() * .1; g.gain.value = vol; p.pan.value = Math.max(-.8, Math.min(.8, pan));
+  const t = ac.currentTime; if (t - (lastAt[name + rate] || 0) < .03) return; lastAt[name + rate] = t;
+  let i = Math.floor(Math.random() * L.length); if (L.length > 1 && i === last[name]) i = (i + 1) % L.length; if (rate) i = 0; last[name] = i; // never the same version twice in a row
+  const s = ac.createBufferSource(), g = ac.createGain(), p = ac.createStereoPanner(); s.buffer = L[i]; s.playbackRate.value = rate || .95 + Math.random() * .1; g.gain.value = vol; p.pan.value = Math.max(-.8, Math.min(.8, pan));
   s.connect(g); g.connect(p); p.connect(fx); live++; s.onended = () => { live--; p.disconnect(); }; s.start();
 }
 
 // The music sounds as if it comes from another room until a fight starts.
-export function setHeat(v, now) { if (v === heat && !now) return; heat = v; if (!ac) return; const t = ac.currentTime, k = v ? .25 : 1.6; tone.frequency.cancelScheduledValues(t); tone.frequency.setTargetAtTime(v ? OPEN : CALM, t, k); bed.gain.setTargetAtTime(v ? .75 : .9, t, k); }
+let dead = false; export function setDead(v) { if (v === dead) return; dead = v; if (!ac) return; if (!v) return setHeat(heat, true); const t = ac.currentTime; tone.frequency.cancelScheduledValues(t); tone.frequency.setTargetAtTime(95, t, .06); bed.gain.setTargetAtTime(.35, t, .06); } // destroyed: the music drops away
+export function setHeat(v, now) { if (v === heat && !now) return; heat = v; if (!ac || dead) return; const t = ac.currentTime, k = v ? .25 : 1.6; tone.frequency.cancelScheduledValues(t); tone.frequency.setTargetAtTime(v ? OPEN : CALM, t, k); bed.gain.setTargetAtTime(v ? .75 : .9, t, k); }
 async function music() { // each track plays twice, then the next one fades in
   if (cur) return; const me = cur = {}; try { const b = await fetchClip('music' + (track + 1) + '.ogg'); track = (track + 1) % TRACKS; const s = ac.createBufferSource(), g = ac.createGain(), t = ac.currentTime + .05, end = t + b.duration * LOOPS; s.buffer = b; s.loop = true; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 1.5); g.gain.setValueAtTime(1, end - 2.5); g.gain.linearRampToValueAtTime(0, end); s.connect(g); g.connect(tone); s.onended = () => { g.disconnect(); if (cur === me) cur = null; if (saved.music > 0) music(); }; s.start(t); s.stop(end); } catch (e) { console.error('The music did not load.', e); cur = null; }
 }
