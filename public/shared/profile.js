@@ -1,6 +1,6 @@
 // A player's progress. It is kept on the player's own PC, so both sides use these rules:
 // the browser to buy things, and every server to check a profile before letting it in.
-import { MECHS, WEAPONS, PAINTS, MAX_UP, SP_CARRY, SP_COST, slots, free, upCost, magOf, divOf, deathCost, salvageOf, DIVISIONS } from './defs.js';
+import { MECHS, WEAPONS, PAINTS, MAX_UP, SP_CARRY, SP_COST, slots, free, upCost, magOf, divOf, deathCost, salvageOf, MIN_HP, DIVISIONS } from './defs.js';
 
 export const START_CREDITS = 200, STORE = 10; // STORE: how many magazines of ammo you can keep
 const START = ['saw', 'gun', 'cannon'], arm = id => ({ p: 1, m: 1, a: free(id) ? 0 : magOf(id, 1) * 3 });
@@ -11,9 +11,8 @@ export function newProfile(id, name) { return { v: 2, id, name: clean(name, 16),
 const upTotal = l => { let s = 0; for (let i = 1; i < l; i++) s += upCost(i); return s; };
 export const worth = p => Object.values(p.arms).reduce((s, a) => s + upTotal(a.p) + upTotal(a.m), 0) + upTotal(p.armor) + upTotal(p.shield); // credits spent
 export const built = p => p.mechs.reduce((s, m) => s + MECHS[m].cost, 0) + Object.keys(p.arms).reduce((s, id) => s + WEAPONS[id].cost, 0); // salvage spent
-export const repairCost = p => Math.ceil((1 - p.hp[p.mech]) * (60 + 35 * (p.armor - 1))); // a wrecked mech costs the full price
+export const repairCost = p => Math.ceil((1 - p.hp[p.mech]) * (60 + 35 * (p.armor - 1))); // a wrecked mech is back at MIN_HP, so you pay for the rest
 export const loseSalvage = (p, div, share = 1) => { const n = Math.min(p.salvage, Math.round(deathCost(div) * share)); p.salvage -= n; return n; };
-export const loseAmmo = p => { for (const [id, a] of Object.entries(p.arms)) if (!free(id)) a.a = 0; };
 
 // The most anyone could have earned with this record.
 export const earnCap = p => 3000 + p.kills * 400 + p.crates * 300 + p.time * 20, scrapCap = p => 100 + p.kills * (30 + 3 * salvageOf(divOf(p.best))) + p.time * .5; // some of it is picked up from other people's fights
@@ -26,7 +25,7 @@ export function check(raw) {
   const int = (v, hi) => Number.isFinite(v) && v >= 0 && v <= hi ? v : NaN, has = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), p = newProfile(raw.id, name); p.tag = cleanTag(raw.tag);
   for (const k of ['credits', 'earned', 'salvage', 'salvaged', 'kills', 'deaths', 'crates', 'time']) p[k] = Math.floor(int(raw[k], 1e9)); for (const k of ['rating', 'best']) p[k] = int(raw[k], 5000); for (const k of ['armor', 'shield']) p[k] = int(raw[k], MAX_UP); p.special = int(raw.special, SP_CARRY);
   if (!Array.isArray(raw.mechs) || !raw.mechs.every(m => has(MECHS, m)) || !raw.mechs.includes(raw.mech) || !raw.arms || typeof raw.arms !== 'object') return null; p.mechs = [...new Set(['scout', ...raw.mechs])]; p.mech = raw.mech;
-  if (!raw.hp || typeof raw.hp !== 'object') return null; for (const m of p.mechs) if (!Number.isFinite(p.hp[m] = int(raw.hp[m], 1))) return null;
+  if (!raw.hp || typeof raw.hp !== 'object') return null; for (const m of p.mechs) if (!Number.isFinite(p.hp[m] = Math.max(MIN_HP, int(raw.hp[m], 1)))) return null;
   for (const [id, a] of Object.entries(raw.arms)) { if (!has(WEAPONS, id) || !a) return null; const q = p.arms[id] = { p: int(a.p, MAX_UP), m: int(a.m, MAX_UP), a: 0 }; if (!Number.isInteger(q.p) || !Number.isInteger(q.m) || q.p < 1 || q.m < 1) return null; q.a = free(id) ? 0 : Math.floor(Math.min(int(a.a, 1e6), magOf(id, q.m) * (STORE + 3))); if (!Number.isFinite(q.a)) return null; }
   for (const k of ['credits', 'earned', 'salvage', 'salvaged', 'rating', 'best', 'kills', 'deaths', 'crates', 'time', 'armor', 'shield', 'special']) if (!Number.isFinite(p[k])) return null; if (![p.armor, p.shield, p.special].every(Number.isInteger) || p.armor < 1 || p.shield < 1) return null;
   p.best = Math.max(p.best, p.rating); const c = PAINTS.find(q => q.id === raw.paint); p.paint = c && divOf(p.best) >= c.div ? c.id : 'steel';

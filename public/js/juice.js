@@ -62,7 +62,7 @@ export class Juice {
   done(title) { this.ko = { t: 0, n: 1, name: '', title }; this.push = 1; this.jolt(.5); this.white = .18; play('boom', 1, 0, .6); play('crash', .7, 0, 1.05); }
   rating(d) { if (this.ko && this.ko.t < 1) this.ko.r = d; if (this.dead) this.dead.r = d; }
   // You were destroyed: everything you carried is counted down to nothing.
-  die(by, loss, x, y) { const L = loss || {}; this.dead = { t: 0, by, n: L.n || 0, s: L.s || 0, a: L.a, h: L.h, tick: 0 }; this.ko = null; this.kills = 0; this.coins.clear(); this.sum.t = 9; this.coins.spill(x, y, Math.min(34, Math.ceil((L.n || 0) / 14)), 'c'); this.coins.spill(x, y, Math.min(14, Math.ceil((L.s || 0) / 4)), 's'); this.shake = calm ? 0 : 1; this.red = 1; this.white = .5; play('boom', 1, 0, .42); play('sink', 1, 0, .62); play('ouch', .9, 0, .6); }
+  die(by, loss, x, y) { const L = loss || {}; this.dead = { t: 0, by, n: L.n || 0, s: L.s || 0, h: L.h, tick: 0 }; this.ko = null; this.kills = 0; this.coins.clear(); this.sum.t = 9; this.coins.spill(x, y, Math.min(34, Math.ceil((L.n || 0) / 14)), 'c'); this.coins.spill(x, y, Math.min(14, Math.ceil((L.s || 0) / 4)), 's'); this.shake = calm ? 0 : 1; this.red = 1; this.white = .5; play('boom', 1, 0, .42); play('sink', 1, 0, .62); play('ouch', .9, 0, .6); }
   back() { this.dead = null; this.red = 0; }
   step(dt, hp) {
     this.since += dt; this.sum.t += dt; this.sum.hit += dt; this.stop = Math.max(0, this.stop - dt); this.shake = Math.max(0, this.shake - dt * (this.dead ? .7 : 1.9)); this.push = Math.max(0, this.push - dt * 4); this.white = Math.max(0, this.white - dt * 2.2); this.red = Math.max(0, this.red - dt * 1.7); if (this.ko && (this.ko.t += dt) > 1.9) this.ko = null; this.marks = this.marks.filter(m => (m.t += dt) < m.d);
@@ -78,11 +78,11 @@ export class Juice {
     this.coins.draw(c); const u = this.sum; if (u.t < 1.6 && !this.dead) { const [x, y] = this.where(), a = fade(u.t, 1.6, .4), z = Math.round(Math.min(34, 18 + Math.sqrt(u.c) * .8)); tag(c, x, y - 44 - Math.max(0, u.t - .9) * 26, pop(u.hit, .11, .16), a, [u.c && ['+' + num(u.c), z, '#ffd98a'], u.s && ['+' + num(u.s) + ' salvage', u.c ? 13 : 17, '#dbe6ec']].filter(Boolean)); }
   }
   // Drawn over everything else while you are out.
-  end(c, secs, text) {
-    const D = this.dead; if (!D) return; const a = Math.min(1, D.t * 2.5), k = this.left(), rows = [D.n && [num(D.n * k) + ' credits', k, '#d9a552'], D.s && [num(D.s * k) + ' salvage', k, '#d5dee4'], D.a && ['All your ammo', 0], D.h && [num(D.h) + ' salvage from your hangar', 0], D.r < -.4 && ['Rating ' + Math.round(D.r), 0]].filter(Boolean), H = 176 + rows.length * 25, y = 364 - H / 2;
+  end(c, secs) {
+    const D = this.dead; if (!D) return; const a = Math.min(1, D.t * 2.5), k = this.left(), rows = [D.n && [num(D.n * k) + ' credits', k, '#d9a552'], D.s && [num(D.s * k) + ' salvage', k, '#d5dee4'], D.h && [num(D.h) + ' salvage from your hangar', 0], D.r < -.4 && ['Rating ' + Math.round(D.r), 0]].filter(Boolean), H = 176 + rows.length * 25, y = 364 - H / 2;
     c.globalAlpha = a; const g = c.createLinearGradient(0, y - 40, 0, y + H + 40); g.addColorStop(0, 'rgba(20,0,0,0)'); g.addColorStop(.18, 'rgba(20,2,0,.86)'); g.addColorStop(.82, 'rgba(20,2,0,.86)'); g.addColorStop(1, 'rgba(20,0,0,0)'); c.fillStyle = g; c.fillRect(0, y - 40, 1280, H + 80); c.globalAlpha = 1;
     big(c, 'Destroyed', 640, y + 62, 48, RED, pop(D.t, .3, 1.4), a); if (D.by) big(c, 'by ' + D.by, 640, y + 90, 15, '#f0ede2', 1, a, 'Verdana, sans-serif'); if (rows.length) big(c, 'You lost', 640, y + 122, 12, '#bdb9ab', 1, a * Math.min(1, Math.max(0, D.t - .4) * 4), 'Verdana, sans-serif');
-    rows.forEach(([s, q, col], i) => big(c, s, 640 + (q > 0 && q < 1 && !calm ? rnd(-1.5, 1.5) : 0), y + 147 + i * 25, 18, q > .02 && col ? col : '#ff5a3c', 1, a * Math.min(1, Math.max(0, D.t - .5 - i * .12) * 5), 'Verdana, sans-serif')); big(c, (text || 'Back to the hangar in ' + secs) + (secs > 1 ? ' seconds' : ' second'), 640, y + H - 6, 12, '#bdb9ab', 1, a, 'Verdana, sans-serif');
+    rows.forEach(([s, q, col], i) => big(c, s, 640 + (q > 0 && q < 1 && !calm ? rnd(-1.5, 1.5) : 0), y + 147 + i * 25, 18, q > .02 && col ? col : '#ff5a3c', 1, a * Math.min(1, Math.max(0, D.t - .5 - i * .12) * 5), 'Verdana, sans-serif')); big(c, 'Back to the hangar in ' + secs + (secs > 1 ? ' seconds' : ' second'), 640, y + H - 6, 12, '#bdb9ab', 1, a, 'Verdana, sans-serif');
   }
 }
 

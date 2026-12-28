@@ -5,7 +5,7 @@ import { armorMaps, decalSheet } from './textures.js';
 export const MAT = { // colour, metalness, roughness, glow
   A: ['A', .25, .42, 0], B: ['B', .3, .5, 0], dark: ['#23262b', .75, .5, 0], gun: ['#3a3f46', .9, .36, 0], steel: ['#8d949b', 1, .3, 0], chrome: ['#b9c0c6', 1, .3, 0],
   rubber: ['#17181a', 0, .85, 0], brass: ['#8d7644', 1, .4, 0], copper: ['#8a5a40', 1, .42, 0], olive: ['#5d5c39', .3, .55, 0], wood: ['#8a6a44', 0, .8, 0], conc: ['#8f8f8a', 0, .85, 0], glass: ['#0b1218', .6, .06, 0], hazard: ['#c08e1c', .2, .5, 0], red: ['#b32d1c', .2, .45, 0], bone: ['#d9d3c4', .1, .55, 0], rust: ['#6e3a22', .5, .8, 0],
-  glow: ['#ffffff', 0, .4, 1], hot: ['#ff8a2a', 0, .4, 2], toxic: ['#4f9a12', 0, .2, 2], volt: ['#3f9fd8', 0, .3, 2], heal: ['#1fa862', 0, .3, 2], lamp: ['#ffd98a', 0, .3, 2], beam: ['#ff4030', 0, .3, 2], plasma: ['#48d860', 0, .3, 2]
+  glow: ['#ffffff', 0, .4, 1], hot: ['#ff8a2a', 0, .4, 2], toxic: ['#4f9a12', 0, .2, 2], volt: ['#3f9fd8', 0, .3, 2], heal: ['#1fa862', 0, .3, 2], lamp: ['#ffd98a', 0, .3, 2], beam: ['#40ff68', 0, .3, 2], plasma: ['#48d860', 0, .3, 2]
 };
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 

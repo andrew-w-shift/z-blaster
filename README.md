@@ -28,15 +28,15 @@ To play without a mouse, use the arrow keys to walk and turn, and X to fire. Set
 
 ## How it works
 
-- Arenas are always running. Join and leave whenever you like. The Arena page is where you choose a division and press **Play**.
+- Arenas are always running. Join and leave whenever you like. Press **Enter arena** in the hangar to start. When you leave or are destroyed, you are back in the hangar, and the same button takes you in again. To choose another division or a server, open the Arena page.
 - Destroying mechs earns salvage, which buys new weapons and mechs, and credits, which buy upgrades, ammo, specials and repairs. It is paid at once and split by how much of the damage each player did.
 - Shoot or saw crates to break them open. About a third of the wooden ones are empty. Metal crates take longer to break and always hold something, sometimes a little salvage too. Crates contain credits, ammo, repair kits and specials.
-- You keep salvage and credits only if you leave the arena with them. If you are destroyed, whoever did it gets what you were carrying. You also lose all your ammo, and 2 to 29 of the salvage in your hangar, depending on your division.
+- You keep salvage and credits only if you leave the arena with them. If you are destroyed, whoever did it gets what you were carrying. You also lose 2 to 29 of the salvage in your hangar, depending on your division. You keep your ammo.
 - Destroying the same player again pays less each time: 100%, 66%, 40%, 33%, 25% and so on. What counts is how many kills you are ahead of them that day, so getting your own back always pays in full. Bots always pay in full.
 - Higher divisions pay far more salvage and cost you more when you are destroyed: a mech pays 4 in the first division and 58 in the last. The best weapons cost thousands.
 - A bot pays a set amount for its division, multiplied by your reward level. Only crates leave loot on the ground, and anyone can pick that up.
 - Only the Saw and the Machine Gun have unlimited ammo. Ammo for everything else comes from the hangar or from crates.
-- Damage stays on your mech until you repair it in the hangar or pick up a repair kit. You can go out without repairing: a wrecked mech starts with 1 health.
+- Damage stays on your mech until you repair it in the hangar or pick up a repair kit. You can go out without repairing: a mech always starts with at least 30% of its health.
 - Hold fire to throw a grenade farther. Grenades fly over walls.
 - You can leave or go to another arena once you have been out of battle for 5 seconds. Closing the page during a battle counts as being destroyed.
 - The longer you survive, the more mechs you destroy and the more crates you break, the better your rewards: up to 180% more credits, and better things in crates. This starts again when you are destroyed or leave.
@@ -46,17 +46,6 @@ To play without a mouse, use the arrow keys to walk and turn, and X to fire. Set
 - Metal plates at the edge of an arena lead to the next one.
 - The symbol next to each name shows that mech's rank, one for each division. Bots have the tag [BOT] in blue.
 - Your rating goes up when you destroy a mech and down when you are destroyed. It decides which of the six divisions you fight in. On the Arena page you can also choose a lower one, where your weapon power, magazines, armor and shield only count up to that division's limit. Bots in higher divisions have better weapons, armor and aim.
-
-## Deathmatch
-
-Two teams of up to four, and the last one standing wins. Choose **Deathmatch** on the Arena page, then start a lobby or join one.
-
-- Everyone has the same stats and picks any mech. Your own upgrades do not count, and a match does not cost or earn you anything.
-- You start with the saw and the machine gun. Every other weapon has to be found in crates.
-- The map is a diamond of nine arenas: one at each end, where the teams start, and three in the middle column. The nearer the centre, the better the weapons, and a turret guards the best ones.
-- Your team is always the blue one on your screen, and the other team is red. You cannot hurt your own team.
-- Once you are destroyed, you watch the others. Click to switch between them. After 6 minutes, the team with more mechs left wins.
-- Everyone online can see your lobby, unless you set it to **Only with the code**. Bots take the empty places if you want them to.
 
 ## Where your progress is saved
 
@@ -69,7 +58,7 @@ When you join a server, your profile goes with you, and what you earn there is s
 
 ## Play with other people
 
-Send your friends the [installer](https://github.com/andrew-w-shift/z-blaster/releases/latest/download/Z-blaster-Setup.exe). Everyone starts the game, goes to **Arena**, and presses **Play**. That puts you in the server where the others are, or on your own if nobody else is playing. There are no router settings and no addresses to type.
+Send your friends the [installer](https://github.com/andrew-w-shift/z-blaster/releases/latest/download/Z-blaster-Setup.exe). Everyone starts the game and presses **Enter arena**. That puts you in the server where the others are, or on your own if nobody else is playing. There are no router settings and no addresses to type.
 
 - The game is online from the start, and tells you so the first time. While the power button (top right) is green, anyone with the game can join your server and chat.
 - Press the button to go offline. That disconnects visitors, and you can keep playing against bots. Your choice is remembered.
@@ -78,7 +67,7 @@ Send your friends the [installer](https://github.com/andrew-w-shift/z-blaster/re
 - Players who connect to each other can see each other's IP address, as in most games without a central server.
 - Everyone needs the same version of the game. Restart it to get the newest one.
 
-**How it works:** the game posts your server's name, its player counts and its open lobbies on free public message relays (Nostr). When someone joins, the two browsers use the relays to swap encrypted connection details, then connect directly. Google and Cloudflare's public STUN servers tell each side its own internet address. The relays are run by other people, so the game uses six at once. The list is at the top of `public/js/nostr.js`.
+**How it works:** the game posts your server's name and its player counts on free public message relays (Nostr). When someone joins, the two browsers use the relays to swap encrypted connection details, then connect directly. Google and Cloudflare's public STUN servers tell each side its own internet address. The relays are run by other people, so the game uses six at once. The list is at the top of `public/js/nostr.js`.
 
 **If someone cannot connect:** some networks, mostly mobile, office and school ones, block direct connections. The person hosting can run the game from the source code instead (see below) and use one of these. The others type the address under "Add by address":
 

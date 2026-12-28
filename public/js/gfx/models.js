@@ -4,8 +4,7 @@ import { Build, makeMaterial, mesh } from './kit.js';
 import { PAINTS } from '../../shared/defs.js';
 
 // Team colours cover much more of the mech than paint does, so that both sides are easy to tell apart.
-const TEAM = { ours: { a: '#3f6f9e', b: '#1f6fe0' }, theirs: { a: '#9e4436', b: '#e02a1a' } };
-const PI = Math.PI, trim = id => TEAM[id]?.b || (PAINTS.find(p => p.id === id) || PAINTS[0]).b;
+const PI = Math.PI, trim = id => (PAINTS.find(p => p.id === id) || PAINTS[0]).b;
 const around = (b, n, fn, p = [0, 0, 0]) => { for (let i = 0; i < n; i++) b.at(p, [i * PI * 2 / n, 0, 0], 1, () => fn(i)); };
 
 /* ---------- weapons: origin at the mount, barrel along +x ---------- */
@@ -74,7 +73,7 @@ function aim(o, from, to, pole) { _d.subVectors(from, to).normalize(); _x.copy(p
 
 export class Mech {
   constructor({ mech, weapon = 'gun', paint = 'steel', glow = '#ffe9c4' }) {
-    const D = this.D = BODY[mech], P = { a: TEAM[paint]?.a || D.metal, b: trim(paint) }, k = mech + paint; this.id = mech; this.paint = paint; this.mat = makeMaterial(glow, 1.6); this.u = this.mat.userData.u; this.root = new THREE.Group(); this.root.rotation.order = 'YXZ';
+    const D = this.D = BODY[mech], P = { a: D.metal, b: trim(paint) }, k = mech + paint; this.id = mech; this.paint = paint; this.mat = makeMaterial(glow, 1.6); this.u = this.mat.userData.u; this.root = new THREE.Group(); this.root.rotation.order = 'YXZ';
     this.body = new THREE.Group(); this.root.add(this.body); this.hull = new THREE.Group(); this.torso = new THREE.Group(); this.body.add(this.hull, this.torso); this.body.position.y = D.hip;
     this.hull.add(mesh(once('h' + k, () => bake(D.hips, P)), this.mat)); this.torso.add(mesh(once('t' + k, () => bake(D.torso, P)), this.mat));
     this.guns = []; this.arm(weapon);

@@ -14,8 +14,6 @@ const pub = async k => b64(await crypto.subtle.exportKey('raw', k.publicKey)), s
 const seal = async (key, o) => { const iv = random(12); return b64(iv) + '.' + b64(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(o)))); }, open = async (key, s) => { const [iv, c] = s.split('.').map(un64); return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, c))); };
 const gathered = pc => new Promise(r => { if (pc.iceGatheringState === 'complete') return r(); const t = setTimeout(r, 2000); pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); r(); } }); });
 
-// Deathmatch lobbies as somebody else announced them: [id, name, players, places, playing]
-const lobbies = m => Array.isArray(m) ? m.slice(0, 6).filter(l => Array.isArray(l) && l.length === 5 && [0, 2, 3, 4].every(i => Number.isSafeInteger(l[i]) && l[i] >= 0) && l[3] <= 8).map(l => [l[0], clean(l[1], 16) || 'Player', l[2], l[3], l[4]]) : [];
 export async function newKeys() { const k = await crypto.subtle.generateKey(EC, true, ['deriveBits']); return { sk: new Key().secret, ec: await crypto.subtle.exportKey('jwk', k.privateKey) }; }
 
 export class Online {
@@ -28,14 +26,14 @@ export class Online {
 
   /* ---------- the list ---------- */
   look(now) { this.start(); const n = Date.now(); for (const [k, s] of this.list) if (n - s.t > 40000) this.list.delete(k); if (n - (this.asked || 0) < (now ? 1000 : 8000)) return; this.asked = n; this.post(this.me, [['t', TOPIC]], { q: now ? 2 : 1 }); } // now: somebody pressed Play and needs the numbers of this moment
-  async announce() { if (!this.host) return; this.said = Date.now(); const i = await this.info(); if (!this.host || !i) return; await this.post(this.host, [['t', TOPIC]], { n: i.name, d: i.div, k: this.hostPub, s: this.since, l: i.lock ? 1 : 0, m: i.dm?.slice(0, 6), x: i.codes?.slice(0, 6) }); }
+  async announce() { if (!this.host) return; this.said = Date.now(); const i = await this.info(); if (!this.host || !i) return; await this.post(this.host, [['t', TOPIC]], { n: i.name, d: i.div, k: this.hostPub, s: this.since, l: i.lock ? 1 : 0 }); }
   soon(now) { if (!this.host) return; const n = Date.now(), at = Math.max(n + Math.random() * 250, this.said + (now ? 1000 : 4000)); if (this.due) { if (at >= this.dueAt) return; clearTimeout(this.due); } this.dueAt = at; this.due = setTimeout(() => { this.due = null; this.announce(); }, at - n); } // many people may ask at once: answer them together
   async event(e) {
     const o = parse(e.content); if (!o || e.pubkey === this.me.pub) return; const mine = this.host && e.pubkey === this.host.pub, to = e.tags.find(t => t[0] === 'p')?.[1];
     if (to) { if (typeof o.c !== 'string') return; if (to === this.me.pub) return this.calls.get(e.pubkey)?.(o.c); if (this.host && to === this.host.pub && typeof o.k === 'string') return this.guest(e.pubkey, o); return; }
     if (o.q) return this.soon(o.q === 2); if (mine) return; if (o.bye) { if (this.list.delete(e.pubkey)) this.change(); return; }
     const name = clean(o.n, 28); if (!name || typeof o.k !== 'string' || o.k.length > 120 || !Array.isArray(o.d) || o.d.length !== DIVISIONS.length || !o.d.every(q => Array.isArray(q) && q.length === 2 && q.every(v => Number.isInteger(v) && v >= 0 && v < 1000))) return;
-    if (!this.list.has(e.pubkey) && this.list.size >= 200) return; this.list.set(e.pubkey, { name, div: o.d, players: o.d.reduce((s, q) => s + q[0], 0), lock: !!o.l, since: Number.isSafeInteger(o.s) ? o.s : Infinity, dm: lobbies(o.m), codes: Array.isArray(o.x) ? o.x.slice(0, 6).filter(s => /^[0-9a-f]{32}$/.test(s)) : [], key: o.k, t: Date.now() }); this.change();
+    if (!this.list.has(e.pubkey) && this.list.size >= 200) return; this.list.set(e.pubkey, { name, div: o.d, players: o.d.reduce((s, q) => s + q[0], 0), lock: !!o.l, since: Number.isSafeInteger(o.s) ? o.s : Infinity, key: o.k, t: Date.now() }); this.change();
   }
 
   // Waits until there has been time for the servers that are online to answer.

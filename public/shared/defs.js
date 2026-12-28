@@ -21,22 +21,18 @@ export const KINDS = {
   normal: { crates: 4, big: .15, every: [9, 15], want: .8, cap: 2, stay: [20, 45], due: [15, 30] },
   quiet: { crates: 6, big: 0, every: [16, 26], want: .2, cap: 1, stay: [12, 25], due: [30, 60] }
 };
-// Deathmatch. Nothing you own counts: every mech has these levels, and all weapon ammo comes from crates.
-// Arenas get better weapons towards the middle: 0 is where a team starts, 3 is the centre. guns: weapon slots found there
-export const DM = { level: 5, div: 2, skill: .55, sizes: [1, 2, 3, 4], hold: 3.5, time: 360, salt: 'z-blaster-lobby', rounds: 200000, tiers: [
-  { crates: 5, big: 0, every: [14, 22], stay: [2, 6], guns: [3, 4, 5], name: 'Basic weapons' }, { crates: 5, big: .15, every: [14, 22], stay: [3, 7], guns: [5, 6, 3], name: 'Good weapons' },
-  { crates: 6, big: .35, every: [12, 20], stay: [5, 10], guns: [7, 8, 6], name: 'Strong weapons' }, { crates: 8, big: .6, every: [9, 15], stay: [7, 14], guns: [9, 9, 8], name: 'Best weapons' }] };
 export const cashOf = div => 15 + 10 * div;          // the same for credits. Bots drop only this, never what they picked up
 export const deathCost = div => Math.round(salvageOf(div) / 2); // saved salvage you lose when destroyed: always less than a kill pays
 const REPEAT = [1, .66, .4, .33, .25];         // share of the reward by how many kills you are ahead of that player today
 export const repeatPay = ahead => ahead <= 0 ? 1 : REPEAT[ahead] ?? .25 * .75 ** (ahead - 4);
 export const EMPTY = .35;                       // share of wooden crates with nothing inside
 export const LUCKY = .25;                       // share of metal crates with some salvage as well
-export const ITEMS = ['cash', 'repair', 'ammo', 'special', 'salvage', 'weapon'];
+export const ITEMS = ['cash', 'repair', 'ammo', 'special', 'salvage'];
 export const salvageOf = div => [4, 7, 12, 20, 34, 58][div]; // what a destroyed mech pays, before the reward level. Prices climb the same way, so top gear has to come from the higher divisions
+export const MIN_HP = .3;                      // a mech never goes out with less of its health than this
 export const COUNTER = 1.3, SP_CD = 6, SP_CARRY = 5, SP_COST = 40;
 
-// kind: melee, shot, mine, arc (locks on), spray (cone), shock (circle around you), beam
+// kind: melee, shot, mine, arc (locks on), spray (cone), shock (circle around you)
 export const WEAPONS = {
   saw: { name: 'Saw', cost: 0, kind: 'melee', dmg: 7, cd: .125, mag: 0, range: 66, cone: .75, blurb: 'Close range. Never needs ammo.' },
   gun: { name: 'Machine Gun', cost: 0, kind: 'shot', dmg: 4, cd: .11, mag: 60, rl: 1.7, speed: 760, range: 560, spread: .05, r: 3, blurb: 'Fires quickly. Never needs ammo.' },
@@ -46,9 +42,9 @@ export const WEAPONS = {
   shock: { name: 'Shockwave', cost: 1000, kind: 'shock', dmg: 34, cd: 1.1, mag: 1, rl: 7, range: 205, pack: 35, blurb: 'Hits every enemy around you. Slow to reload.' },
   rocket: { name: 'Rockets', cost: 2500, kind: 'shot', dmg: 34, cd: 1, mag: 4, rl: 3.6, speed: 430, range: 760, spread: .01, r: 6, splash: 74, pack: 35, blurb: 'Explodes on impact and hurts everyone close by.' },
   shotgun: { name: 'Shotgun', cost: 150, mech: 'scout', kind: 'shot', dmg: 7.5, n: 7, fan: .3, cd: .62, mag: 8, rl: 2, speed: 950, range: 270, spread: .02, r: 3, pack: 25, blurb: 'A wide blast. Best up close.' },
-  laser: { name: 'Laser', cost: 6000, mech: 'scout', kind: 'beam', dmg: 31, cd: 1, mag: 6, rl: 3.2, range: 470, pack: 35, blurb: 'An instant beam that goes through mechs.' },
+  laser: { name: 'Laser', cost: 6000, mech: 'scout', kind: 'shot', dmg: 25, cd: .7, mag: 20, rl: 3.2, speed: 560, range: 1450, spread: 0, r: 5, pack: 35, blurb: 'Strong green bolts with the longest range of all.' },
   arc: { name: 'Lightning Gun', cost: 150, mech: 'hunter', kind: 'arc', dmg: 8.4, cd: .2, mag: 36, rl: 2.6, range: 265, cone: .5, pack: 25, blurb: 'Locks on to an enemy in front of you.' },
-  rail: { name: 'Railgun', cost: 6000, mech: 'hunter', kind: 'shot', dmg: 54, cd: 1.4, mag: 4, rl: 3.6, speed: 1500, range: 1300, spread: 0, r: 4, pack: 35, blurb: 'Very long range and very high damage.' },
+  rail: { name: 'Railgun', cost: 6000, mech: 'hunter', kind: 'shot', dmg: 54, cd: 1.4, mag: 4, rl: 3.6, speed: 1500, range: 1300, spread: 0, r: 4, pack: 35, blurb: 'Long range and very high damage.' },
   gatling: { name: 'Gatling Gun', cost: 150, mech: 'tank', kind: 'shot', dmg: 4.2, cd: .075, mag: 110, rl: 3.2, speed: 720, range: 470, spread: .12, r: 3, pack: 25, blurb: 'A storm of bullets. Not very accurate.' },
   plasma: { name: 'Plasma Cannon', cost: 6000, mech: 'tank', kind: 'shot', dmg: 46, cd: 1.2, mag: 5, rl: 3.8, speed: 330, range: 680, spread: 0, r: 11, splash: 80, pack: 35, blurb: 'A slow ball of energy with a large blast.' }
 };
