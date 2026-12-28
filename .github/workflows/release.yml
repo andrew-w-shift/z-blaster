@@ -1,0 +1,29 @@
+# Every change to the game on the main branch is tested, built and published as a new version. Installed copies pick it up the next time they start.
+name: Release
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', LICENSE, .gitignore]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: release
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      V: 1.0.${{ github.run_number }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npx electron-builder --win --publish always "-c.extraMetadata.version=$env:V"
+      # The release stays hidden until every file is up, so nobody downloads half of it.
+      - run: gh release edit "v$env:V" --draft=false --latest --notes "To play, download Z-blaster-Setup.exe below and run it. If you already have the game, it updates itself the next time you start it."

@@ -1,0 +1,18 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'self'">
+<title>Z-blaster</title>
+<style>
+  @font-face { font-family: Michroma; src: url(../node_modules/@fontsource/michroma/files/michroma-latin-400-normal.woff2); }
+  body { margin: 0; height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: #14120e; color: #d8d0bc; font: 14px "Segoe UI", sans-serif; user-select: none; }
+  h1 { margin: 0; font: 26px Michroma, sans-serif; color: #f4efe0; }
+  #bar { width: 280px; height: 8px; background: #2c2820; border: 1px solid #4a4436; visibility: hidden; }
+  #part { height: 100%; width: 0; background: #e8573a; }
+  button { visibility: hidden; font: inherit; color: #d8d0bc; background: #2c2820; border: 1px solid #7d7461; padding: 5px 14px; cursor: pointer; }
+  button:hover { background: #3a3529; }
+</style>
+<h1>Z-BLASTER</h1>
+<div id="text">Checking for a new version</div>
+<div id="bar"><div id="part"></div></div>
+<button id="skip">Play without updating</button>
+<script src="update.js"></script>

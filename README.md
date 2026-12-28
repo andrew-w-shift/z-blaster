@@ -1,0 +1,93 @@
+# Z-blaster
+
+A free mech arena game for Windows. Everyone runs their own server and keeps their own progress, and you can play together or against bots. There is nothing to buy with real money.
+
+## Install
+
+1. Download **[Z-blaster-Setup.exe](https://github.com/andrew-w-shift/z-blaster/releases/latest/download/Z-blaster-Setup.exe)** and run it.
+2. Windows may say "Windows protected your PC", because the installer is not signed. Click **More info**, then **Run anyway**.
+
+The game opens when it is done. After that, start it from the desktop or the Start menu. Each time it starts, it looks here for a newer version and installs it first. Your progress is kept.
+
+Press F11 for full screen.
+
+## Controls
+
+| Key | Action |
+|---|---|
+| W A S D | Walk |
+| Mouse | Aim |
+| Left click | Fire |
+| Right click or Space | Special |
+| R | Reload (happens by itself only when the magazine is empty) |
+| Mouse wheel, Q and E | Next or previous weapon |
+| 1 to 9 | Choose a weapon |
+| Enter | Chat |
+
+To play without a mouse, use the arrow keys to walk and turn, and X to fire. Settings has an option that makes the arrow keys walk in the direction you press.
+
+## How it works
+
+- Arenas are always running. Join and leave whenever you like.
+- Destroying mechs earns salvage, which buys new weapons and mechs, and credits, which buy upgrades, ammo, specials and repairs. It is paid at once and split by how much of the damage each player did.
+- Shoot or saw crates to break them open. About a third of the wooden ones are empty. Metal crates take longer to break and always hold something, sometimes a little salvage too. Crates contain credits, ammo, repair kits and specials.
+- You keep salvage and credits only if you leave the arena with them. If you are destroyed, whoever did it gets what you were carrying. You also lose all your ammo, and 2 to 29 of the salvage in your hangar, depending on your division.
+- Destroying the same player again pays less each time: 100%, 66%, 40%, 33%, 25% and so on. What counts is how many kills you are ahead of them that day, so getting your own back always pays in full. Bots always pay in full.
+- Higher divisions pay far more salvage and cost you more when you are destroyed: a mech pays 4 in the first division and 58 in the last. The best weapons cost thousands.
+- A bot pays a set amount for its division, multiplied by your reward level. Only crates leave loot on the ground, and anyone can pick that up.
+- Only the Saw and the Machine Gun have unlimited ammo. Ammo for everything else comes from the hangar or from crates.
+- Damage stays on your mech until you repair it in the hangar or pick up a repair kit. You can go out without repairing: a wrecked mech starts with 1 health.
+- Hold fire to throw a grenade farther. Grenades fly over walls.
+- You can leave or go to another arena once you have been out of battle for 5 seconds. Closing the page during a battle counts as being destroyed.
+- The longer you survive, the more mechs you destroy and the more crates you break, the better your rewards: up to 180% more credits, and better things in crates. This starts again when you are destroyed or leave.
+- Some arenas are full of crates and draw a crowd. Others are quiet until somebody turns up. The signs at the gates show what is next door.
+- Scout beats Hunter, Hunter beats Tank, Tank beats Scout: each does 30% extra damage to the next.
+- Metal plates at the edge of an arena lead to the next one.
+- The symbol next to each name shows that mech's rank, one for each division. Bots have the tag [BOT] in blue.
+- Your rating goes up when you destroy a mech and down when you are destroyed. It decides which of the six divisions you fight in. On the Arena page you can also choose a lower one, where your weapon power, magazines, armor and shield only count up to that division's limit. Bots in higher divisions have better weapons, armor and aim.
+
+## Where your progress is saved
+
+- If you installed the game, your profile is in `%APPDATA%\Z-blaster\data\profile.json`. If you run it from the source code, it is in `data/profile.json`. Copy that file to make a backup.
+- If you only open someone else's address, your profile is saved in your browser for that address. Use Profile > Save to file to move it.
+
+When you join a server, your profile goes with you, and what you earn there is saved back on your PC. Servers only store a high score list and who destroyed whom that day. `server.json`, in the same folder, holds your server's name and its private online keys, so do not share that file.
+
+**Cheating:** because profiles are kept by the players, they can be edited. Servers refuse profiles whose numbers do not add up, for example more credits than the player's record could have earned. A careful edit can still get through, and a modified server can hand out progress. Play with people you trust.
+
+## Play with other people
+
+Send your friends the [installer](https://github.com/andrew-w-shift/z-blaster/releases/latest/download/Z-blaster-Setup.exe). Everyone starts the game, goes to **Arena**, and presses **Play** next to a server. There are no router settings and no addresses to type.
+
+- Press the power button (top right) to go online. When it is green, your server is in other players' lists, and anyone with the game can join and chat. Your choice is remembered.
+- Press it again, or close the page, to go offline. That disconnects visitors, and you can keep playing against bots.
+- You can join other servers whether or not yours is online.
+- Players who connect to each other can see each other's IP address, as in most games without a central server.
+- Everyone needs the same version of the game. Restart it to get the newest one.
+
+**How it works:** the game posts your server's name and player counts on free public message relays (Nostr). When someone joins, the two browsers use the relays to swap encrypted connection details, then connect directly. Google and Cloudflare's public STUN servers tell each side its own internet address. The relays are run by other people, so the game uses six at once. The list is at the top of `public/js/nostr.js`.
+
+**If someone cannot connect:** some networks, mostly mobile, office and school ones, block direct connections. The person hosting can run the game from the source code instead (see below) and use one of these. The others type the address under "Add by address":
+
+- **Same network:** the server window lists addresses such as `192.168.1.20:8080`. If Windows Firewall asks about Node.js, allow it on **private** networks.
+- **Tunnel:** install Cloudflare's `cloudflared`, run `cloudflared tunnel --url http://localhost:8080` while the game is running, and share the `https://` address it prints. This also hides your IP address, and people without the game can open the address in a browser.
+- **Port forwarding:** forward TCP port 8080 on your router to your PC, allow it through the firewall, and share `<your public IP>:8080`. Traffic is not encrypted.
+
+If you opened the game at an `https://` address, the browser will only let you add other `https://` servers. Open it on your own PC to join any server.
+
+## Run it from the source code
+
+You need [Node.js](https://nodejs.org) 22 or newer. Download the code, then double-click `start.bat`, or run `npm install` and `npm start`. The game opens in your browser. This also works on Mac and Linux.
+
+- Port: 8080, or the next free one. Set the `PORT` environment variable to choose it yourself
+- Bots in each division: set `BOTS` (10 by default)
+- Prices, weapons and mechs: `public/shared/defs.js`. If you change it so that older copies can no longer play along, raise `VERSION` there.
+- Tests: `npm test`
+- Try the app window: `npm run app`
+- Build the installer: `npm run dist`. It ends up in `dist/`.
+
+**Releasing:** every change to the game on the `main` branch is tested, built and published by GitHub (`.github/workflows/release.yml`). If a test fails, nothing is published.
+
+## License
+
+MIT, see [LICENSE](LICENSE). The libraries, fonts and sounds made by other people are listed in [THIRD-PARTY.md](THIRD-PARTY.md). The sounds and music are free recordings (CC0) from OpenGameArt.
