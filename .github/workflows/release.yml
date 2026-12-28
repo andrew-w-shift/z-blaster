@@ -24,6 +24,14 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - run: npx electron-builder --win --publish always "-c.extraMetadata.version=$env:V"
-      # The release stays hidden until every file is up, so nobody downloads half of it.
-      - run: gh release edit "v$env:V" --draft=false --latest --notes "To play, download Z-blaster-Setup.exe below and run it. If you already have the game, it updates itself the next time you start it."
+      - run: npx electron-builder --win --publish never "-c.extraMetadata.version=$env:V"
+      # One command uploads every file and only then makes the release public, so nobody downloads half of it.
+      - run: gh release create "v$env:V" dist/Z-blaster-Setup.exe dist/Z-blaster-Setup.exe.blockmap dist/latest.yml --target $env:GITHUB_SHA --latest --title "Z-blaster $env:V" --notes "To play, download Z-blaster-Setup.exe below and run it. If you already have the game, it updates itself the next time you start it."
+      # Check that the public download link works.
+      - shell: bash
+        run: |
+          for i in 1 2 3 4 5 6; do
+            if curl -sfL "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/latest.yml" | grep "version: $V" && curl -sfIL "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/Z-blaster-Setup.exe" > /dev/null; then exit 0; fi
+            sleep 10
+          done
+          exit 1
