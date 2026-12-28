@@ -35,6 +35,10 @@ To play without a mouse, use the arrow keys to walk and turn, and X to fire. Set
 - Destroying the same player again pays less each time: 100%, 66%, 40%, 33%, 25% and so on. What counts is how many kills you are ahead of them that day, so getting your own back always pays in full. Bots always pay in full.
 - Higher divisions pay far more salvage and cost you more when you are destroyed: a mech pays 4 in the first division and 58 in the last. The best weapons cost thousands.
 - A bot pays a set amount for its division, multiplied by your reward level. Only crates leave loot on the ground, and anyone can pick that up.
+- Every mech has nine weapons. Five are the same for all of them, and four belong to that mech alone:
+  - **Scout:** Mines, Shotgun, Disc Launcher (saw blades that bounce off walls) and Laser.
+  - **Hunter:** Harpoon (drags a mech towards you), Lightning Gun, Tesla Coil (stands on the floor and zaps enemies until they destroy it) and Railgun.
+  - **Tank:** Tar Thrower (slows other mechs, and the Flamethrower sets it on fire), Gatling Gun, Shockwave and Plasma Cannon.
 - Only the Saw and the Machine Gun have unlimited ammo. Ammo for everything else comes from the hangar or from crates.
 - Damage stays on your mech until you repair it in the hangar or pick up a repair kit. You can go out without repairing: a mech always starts with at least 30% of its health.
 - Hold fire to throw a grenade farther. Grenades fly over walls.

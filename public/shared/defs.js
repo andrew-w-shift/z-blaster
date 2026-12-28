@@ -1,5 +1,5 @@
 // Every number that shapes the game lives here. Server and browser both load this file.
-export const VERSION = 5;                        // raise this when a change would stop older copies of the game from playing together
+export const VERSION = 6;                        // raise this when a change would stop older copies of the game from playing together
 export const TICK = 40, DT = 1 / TICK, SNAP_EVERY = 2;
 export const W = 1200, H = 760, GATE = 34;       // arena size, half-width of a gate plate
 export const GRID = 3, ROOM_MAX = 8;             // each division is a 3 x 3 block of arenas
@@ -32,24 +32,29 @@ export const salvageOf = div => [4, 7, 12, 20, 34, 58][div]; // what a destroyed
 export const MIN_HP = .3;                      // a mech never goes out with less of its health than this
 export const COUNTER = 1.3, SP_CD = 6, SP_CARRY = 5, SP_COST = 40;
 
-// kind: melee, shot, mine, arc (locks on), spray (cone), shock (circle around you)
+// kind: melee, shot, lob (hold to throw), mine, arc (locks on), spray (cone), shock (circle around you), coil (stands on the floor)
+// mech: only this mech can carry it
 export const WEAPONS = {
   saw: { name: 'Saw', cost: 0, kind: 'melee', dmg: 7, cd: .125, mag: 0, range: 66, cone: .75, blurb: 'Close range. Never needs ammo.' },
   gun: { name: 'Machine Gun', cost: 0, kind: 'shot', dmg: 4, cd: .11, mag: 60, rl: 1.7, speed: 760, range: 560, spread: .05, r: 3, blurb: 'Fires quickly. Never needs ammo.' },
   cannon: { name: 'Grenade Launcher', cost: 0, kind: 'lob', dmg: 32, cd: .7, mag: 10, rl: 2.4, speed: 430, near: 100, range: 600, charge: 1.2, splash: 78, pack: 25, blurb: 'Hold fire to throw farther. Flies over walls.' },
-  mine: { name: 'Mines', cost: 60, kind: 'mine', dmg: 48, cd: .9, mag: 3, rl: 6, splash: 92, pack: 25, blurb: 'Dropped behind you. Explodes when an enemy walks near it.' },
+  mine: { name: 'Mines', cost: 60, mech: 'scout', kind: 'mine', dmg: 48, cd: .9, mag: 3, rl: 6, splash: 92, pack: 25, blurb: 'Dropped behind you. Explodes when an enemy walks near it.' },
   flame: { name: 'Flamethrower', cost: 400, kind: 'spray', dmg: 4.3, cd: .1, mag: 70, rl: 2.8, range: 168, cone: .3, pack: 30, blurb: 'Burns everything in front of you.' },
-  shock: { name: 'Shockwave', cost: 1000, kind: 'shock', dmg: 34, cd: 1.1, mag: 1, rl: 7, range: 205, pack: 35, blurb: 'Hits every enemy around you. Slow to reload.' },
+  shock: { name: 'Shockwave', cost: 1000, mech: 'tank', kind: 'shock', dmg: 34, cd: 1.1, mag: 1, rl: 7, range: 205, pack: 35, blurb: 'Hits every enemy around you. Slow to reload.' },
   rocket: { name: 'Rockets', cost: 2500, kind: 'shot', dmg: 34, cd: 1, mag: 4, rl: 3.6, speed: 430, range: 760, spread: .01, r: 6, splash: 74, pack: 35, blurb: 'Explodes on impact and hurts everyone close by.' },
   shotgun: { name: 'Shotgun', cost: 150, mech: 'scout', kind: 'shot', dmg: 7.5, n: 7, fan: .3, cd: .62, mag: 8, rl: 2, speed: 950, range: 270, spread: .02, r: 3, pack: 25, blurb: 'A wide blast. Best up close.' },
   laser: { name: 'Laser', cost: 6000, mech: 'scout', kind: 'shot', dmg: 25, cd: .7, mag: 20, rl: 3.2, speed: 560, range: 1450, spread: 0, r: 5, pack: 35, blurb: 'Strong green bolts with the longest range of all.' },
+  disc: { name: 'Disc Launcher', cost: 1000, mech: 'scout', kind: 'shot', dmg: 25, cd: .75, mag: 6, rl: 3, speed: 540, range: 1150, spread: 0, r: 8, bounce: 3, pack: 35, blurb: 'Saw blades that bounce off walls. Hits round corners.' },
+  harpoon: { name: 'Harpoon', cost: 60, mech: 'hunter', kind: 'shot', dmg: 15, cd: 1.3, mag: 4, rl: 3, speed: 880, range: 430, spread: 0, r: 6, pull: .9, pack: 25, blurb: 'Spears a mech and drags it towards you.' },
+  coil: { name: 'Tesla Coil', cost: 1000, mech: 'hunter', kind: 'coil', dmg: 9, cd: 1, mag: 1, rl: 9, range: 190, hp: 48, time: 22, every: .45, most: 2, pack: 35, blurb: 'Stands on the floor and zaps enemies who come near.' },
+  tar: { name: 'Tar Thrower', cost: 60, mech: 'tank', kind: 'lob', dmg: 6, cd: .8, mag: 3, rl: 4.5, speed: 400, near: 80, range: 380, charge: .8, pool: 72, time: 12, burn: 18, most: 3, pack: 25, blurb: 'Tar slows other mechs. The Flamethrower sets it on fire.' },
   arc: { name: 'Lightning Gun', cost: 150, mech: 'hunter', kind: 'arc', dmg: 8.4, cd: .2, mag: 36, rl: 2.6, range: 265, cone: .5, pack: 25, blurb: 'Locks on to an enemy in front of you.' },
   rail: { name: 'Railgun', cost: 6000, mech: 'hunter', kind: 'shot', dmg: 54, cd: 1.4, mag: 4, rl: 3.6, speed: 1500, range: 1300, spread: 0, r: 4, pack: 35, blurb: 'Long range and very high damage.' },
   gatling: { name: 'Gatling Gun', cost: 150, mech: 'tank', kind: 'shot', dmg: 4.2, cd: .075, mag: 110, rl: 3.2, speed: 720, range: 470, spread: .12, r: 3, pack: 25, blurb: 'A storm of bullets. Not very accurate.' },
   plasma: { name: 'Plasma Cannon', cost: 6000, mech: 'tank', kind: 'shot', dmg: 46, cd: 1.2, mag: 5, rl: 3.8, speed: 330, range: 680, spread: 0, r: 11, splash: 80, pack: 35, blurb: 'A slow ball of energy with a large blast.' }
 };
-const CLASS = { scout: ['shotgun', 'laser'], hunter: ['arc', 'rail'], tank: ['gatling', 'plasma'] };
-export const slots = m => ['saw', 'gun', 'cannon', 'mine', CLASS[m][0], 'flame', 'shock', 'rocket', CLASS[m][1]];
+const CLASS = { scout: ['mine', 'shotgun', 'disc', 'laser'], hunter: ['harpoon', 'arc', 'coil', 'rail'], tank: ['tar', 'gatling', 'shock', 'plasma'] }; // slots 4, 5, 7 and 9
+export const slots = m => ['saw', 'gun', 'cannon', CLASS[m][0], CLASS[m][1], 'flame', CLASS[m][2], 'rocket', CLASS[m][3]];
 export const free = id => id === 'saw' || id === 'gun';   // weapons with unlimited ammo
 
 export const MAX_UP = 10;

@@ -17,9 +17,10 @@ export function unlock() { // browsers only allow sound after the first click or
   setHeat(heat, true); if (saved.music > 0) music();
 }
 
+const AS = { homing: ['rocket'], disc: ['saw', 1.5], harpoon: ['cannon', 1.45], tar: ['mine', .8] }; // weapons that borrow another recording, and its pitch
 // rate: a fixed pitch. Then the same recording is used every time, so a row of them makes a tune.
 export function play(name, vol = 1, pan = 0, rate = 0) {
-  if (name === 'homing') name = 'rocket'; const L = clips[name]; if (!ac || ac.state !== 'running' || !L?.length || vol < .02 || live >= MAX) return;
+  if (AS[name]) [name, rate = 0] = AS[name]; const L = clips[name]; if (!ac || ac.state !== 'running' || !L?.length || vol < .02 || live >= MAX) return;
   const t = ac.currentTime; if (t - (lastAt[name + rate] || 0) < .03) return; lastAt[name + rate] = t;
   let i = Math.floor(Math.random() * L.length); if (L.length > 1 && i === last[name]) i = (i + 1) % L.length; if (rate) i = 0; last[name] = i; // never the same version twice in a row
   const s = ac.createBufferSource(), g = ac.createGain(), p = ac.createStereoPanner(); s.buffer = L[i]; s.playbackRate.value = rate || .95 + Math.random() * .1; g.gain.value = vol; p.pan.value = Math.max(-.8, Math.min(.8, pan));

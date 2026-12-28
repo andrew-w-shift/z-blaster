@@ -72,13 +72,21 @@ export function cast(A, x0, y0, x1, y1, r = 0) {
   return best;
 }
 
+// Turns a flying blade round where it met a wall. c: what cast() found on the way from b along dx, dy.
+export function bounce(b, c, dx, dy) {
+  const x = b.x + dx * c.t, y = b.y + dy * c.t, o = c.o, side = o ? Math.abs(x - o.x) - o.w > Math.abs(y - o.y) - o.h : Math.min(x, W - x) < Math.min(y, H - y);
+  if (side) b.vx = -b.vx; else b.vy = -b.vy; b.x = side ? x + Math.sign(b.vx) * .5 : x; b.y = side ? y : y + Math.sign(b.vy) * .5;
+}
+// Tar on the floor slows everyone except whoever threw it. A.pools: { x, y, r, by }, by: the id of that mech
+export const TAR = .42, tarred = (A, s, id) => !!A.pools?.some(p => p.by !== id && Math.hypot(p.x - s.x, p.y - s.y) < p.r);
+
 export const UP = 1, DOWN = 2, LEFT = 4, RIGHT = 8, FIRE = 16, SPECIAL = 32, DIRECT = 64, AIM = 128, RELOAD = 256;
 export const newState = () => ({ x: 0, y: 0, vx: 0, vy: 0, h: 0, boost: 0 });
 /* One tick of walking. Normally left and right turn the mech and up and down walk it.
    With DIRECT set, the four keys are screen directions and the mech turns to face them.
    With AIM set, the keys are screen directions and the mech faces the angle aim, a little slower sideways and backward. */
 export function stepMech(s, b, st, A, dt, aim = 0) {
-  const sp = st.speed * (s.boost > 0 ? 2 : 1); let f = 0; if (s.boost > 0) s.boost = Math.max(0, s.boost - dt);
+  const sp = st.speed * (s.boost > 0 ? 2 : 1) * (tarred(A, s, st.id) ? TAR : 1); let f = 0; if (s.boost > 0) s.boost = Math.max(0, s.boost - dt);
   if (b & AIM) {
     s.h = turnTo(s.h, aim, st.turn * 2.4 * dt); let dx = !!(b & RIGHT) - !!(b & LEFT), dy = !!(b & DOWN) - !!(b & UP), v = 0; if (dx || dy) { const n = Math.hypot(dx, dy); dx /= n; dy /= n; v = sp * (.85 + .15 * (dx * Math.cos(s.h) + dy * Math.sin(s.h))); }
     const k = Math.min(1, 11 * dt); s.vx += (dx * v - s.vx) * k; s.vy += (dy * v - s.vy) * k; s.x += s.vx * dt; s.y += s.vy * dt; pushOut(A, s, st.r); return;

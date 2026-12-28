@@ -17,7 +17,7 @@ export class World {
   move(e, i) {
     const from = e.room, x = from.x + D[i][0], y = from.y + D[i][1], div = e.bot || e.low ? from.div : divStay(e.rating, from.div), to = this.at(div, x, y); if (!to) return;
     if (!this.space(to)) { e.s.x -= D[i][0] * 40; e.s.y -= D[i][1] * 40; e.s.vx = e.s.vy = 0; e.conn?.send({ t: 'gain', m: 'Arena ' + to.name + ' is full' }); return; }
-    from.remove(e); if (e.bot) { e.bot.exit = null; e.bot.stay = rand(...to.kind.stay); e.bot.t = 0; e.bot.spot = null; } e.div = div; to.add(e, (i + 2) % 4); if (div !== from.div) e.conn?.send({ t: 'div', div, up: div > from.div });
+    from.remove(e, true); if (e.bot) { e.bot.exit = null; e.bot.stay = rand(...to.kind.stay); e.bot.t = 0; e.bot.spot = null; } e.div = div; to.add(e, (i + 2) % 4); if (div !== from.div) e.conn?.send({ t: 'div', div, up: div > from.div });
   }
   // Bots go where they are missing: mostly to the arenas with many crates.
   route(r) { let best = null, bv = 1e9; for (let i = 0; i < 4; i++) { const q = this.at(r.div, r.x + D[i][0], r.y + D[i][1]); if (!q || q.ents.length - q.humans >= q.kind.cap) continue; const v = q.ents.length - q.kind.want + Math.random() * 1.5; if (v < bv) { bv = v; best = i; } } return best; }
