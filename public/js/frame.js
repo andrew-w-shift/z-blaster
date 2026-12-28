@@ -37,6 +37,12 @@ export function hangarFrame() {
   f.plate([[0, 0], [1280, 0], [1280, 112], [900, 112], [872, 96], [408, 96], [380, 112], [0, 112]], 0, 4); f.pipe(330, 436, 56, 12); f.pipe(844, 950, 56, 12); f.plate(f.box(428, 6, 424, 86, 16), -.22, 3); f.hazard(446, 80, 388, 6); f.lcd(34, 18, 288, 76); f.lcd(958, 18, 288, 76); for (const p of [[14, 14], [14, 100], [342, 14], [342, 100], [938, 14], [938, 100], [1266, 14], [1266, 100], [440, 18], [840, 18]]) f.bolt(...p, 4.4);
   f.plate([[0, 108], [1280, 108], [1280, 152], [0, 152]], -.1, 3); for (const p of [[14, 130], [1266, 130]]) f.bolt(...p, 5); f.lcd(24, 763, 860, 26, 3); f.lcd(902, 763, 354, 26, 3); for (const p of [[10, 776], [893, 776], [1270, 776]]) f.bolt(...p, 3.6); return f.c;
 }
+// The counter that comes down when you bring something home: a steel box with two displays and a slot the slugs fall out of.
+let pay; export function payPanel() {
+  if (pay) return pay; const f = pen(520, 236), { g, box } = f; for (const x of [118, 402]) { g.save(); g.translate(x, 0); g.rotate(Math.PI / 2); f.pipe(-4, 40, 0, 9); g.restore(); }
+  f.plate(box(14, 24, 492, 196, 16), 0, 4); f.hazard(34, 34, 452, 7); f.lcd(40, 76, 440, 72); f.lcd(40, 162, 300, 26, 3); for (const p of [[28, 58], [492, 58], [28, 206], [492, 206]]) f.bolt(...p, 4.4); f.vents(364, 166, 112, 4, 6);
+  g.fillStyle = '#0b0907'; g.fillRect(110, 204, 300, 10); g.fillStyle = 'rgba(255,248,226,.45)'; g.fillRect(110, 214, 300, 1.2); return pay = f.c;
+}
 // The game's name, cut from plate and lit from above.
 export function logo(w = 400, h = 70) {
   const c = canvas(w * 2, h * 2), g = c.getContext('2d'); g.scale(2, 2); g.textAlign = 'center'; g.textBaseline = 'middle'; g.save(); g.translate(w / 2, h / 2 + 2); g.transform(1, 0, -.12, 1, 0, 0); let s = Math.round(h * .92); do { g.font = --s + 'px Michroma, sans-serif'; } while (g.measureText('Z-BLASTER').width > w - 26); g.lineJoin = 'round';

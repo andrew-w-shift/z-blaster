@@ -10,7 +10,7 @@ import { armorMaps, canvas } from './gfx/textures.js';
 import { groundOf } from './gfx/arena.js';
 import { arenaFrame, hangarFrame, logo, metalURL } from './frame.js';
 import { unlock, play, volume, setVolume } from './audio.js';
-import { payday } from './juice.js';
+import { payday, setBits } from './juice.js';
 
 const $ = id => document.getElementById(id);
 function h(tag, props, ...kids) { const e = document.createElement(tag); for (const [k, v] of Object.entries(props || {})) { if (v == null || v === false) continue; if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k in e && k !== 'list') e[k] = v; else e.setAttribute(k, v); } e.append(...kids.flat(3).filter(q => q != null && q !== false)); return e; }
@@ -200,7 +200,7 @@ $('join').querySelector('form').onsubmit = async e => { e.preventDefault(); cons
 async function begin() { show('hangar'); render(); if (HOME && hostName === 'My server') { hostName = me.name + '\'s server'; await putMine({ name: hostName }); } await firstTime(); look(); goOnline(); render(); }
 async function boot() {
   fit(); await Promise.all(['16px Michroma', '16px "Share Tech Mono"'].map(f => document.fonts.load(f))); document.documentElement.style.setProperty('--metal', `url(${metalURL()})`); $('load-logo').append(logo(560, 98)); $('join-logo').append(logo(560, 98)); $('title').append(logo(400, 70)); speaker(); $('b-pow').append(icon(), h('span')); showPower();
-  const steps = [['Loading graphics', () => { stage = new Stage($('view')); stage.zoom = zoom; frames = { a: arenaFrame(), h: hangarFrame() }; $('frame').append(frames.a, frames.h); }], ['Loading materials', () => armorMaps()], ...FLOORS.map(f => ['Loading arenas', () => groundOf(f)]), ['Loading hangar', () => { hangar = new Hangar(stage); art = new Art(stage); }], ...Object.keys(WEAPONS).map(k => ['Loading weapons', () => art.gun(k)])];
+  const steps = [['Loading graphics', () => { stage = new Stage($('view')); stage.zoom = zoom; frames = { a: arenaFrame(), h: hangarFrame() }; $('frame').append(frames.a, frames.h); }], ['Loading materials', () => armorMaps()], ...FLOORS.map(f => ['Loading arenas', () => groundOf(f)]), ['Loading hangar', () => { hangar = new Hangar(stage); art = new Art(stage); setBits(art.bits()); }], ...Object.keys(WEAPONS).map(k => ['Loading weapons', () => art.gun(k)])];
   for (let i = 0; i < steps.length; i++) { $('load-text').textContent = steps[i][0]; $('load-bar').style.width = (i + 1) / steps.length * 100 + '%'; await new Promise(r => setTimeout(r)); steps[i][1](); }
   hangar.set([{ mech: 'hunter', paint: 'steel', weapon: 'gun' }], 0); const raw = await loadProfile(); me = raw && check(raw); ready = true; $('load').hidden = true; connect(); if (me) begin(); else { show('join'); if (raw) $('join-err').textContent = 'Your saved profile could not be used. Start again, or load a saved copy.'; $('join-name').focus(); }
 }

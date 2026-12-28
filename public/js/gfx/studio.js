@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { STUDIO } from './stage.js';
 import { Mech, gunMesh } from './models.js';
 import { Build, makeMaterial, mesh } from './kit.js';
-import { groundOf, crateMesh } from './arena.js';
+import { groundOf, crateMesh, BITS } from './arena.js';
 import { canvas, tex } from './textures.js';
 import { Fx } from './fx.js';
 
@@ -38,6 +38,13 @@ export class Hangar {
 
 export class Art {
   constructor(stage) { this.g = stage; this.c = new Map(); }
+  // Pictures of a brass slug and four kinds of scrap, each turning once in 16 steps. They fly across the screen when you are paid.
+  bits() {
+    const G = this.g, old = { sun: G.sun, dir: G.dir, span: G.span }, r = G.r, N = 16, P = 64, w = N * P, h = BITS.length * P, s = new THREE.Scene(), mat = makeMaterial('#ffffff', 1); G.light(s, STUDIO, 200); s.environmentIntensity = 1.15; const rim = new THREE.DirectionalLight('#fff0d8', 2.2); rim.position.set(-60, 40, 80); s.add(rim);
+    BITS.forEach((f, y) => { const b = new Build(); f(b); const g = b.bake(1 / 30), k = 9 / g.boundingSphere.radius; for (let x = 0; x < N; x++) { const m = mesh(g, mat, false), a = x / N * PI * 2; m.position.set((x - N / 2 + .5) * 22, ((BITS.length - 1) / 2 - y) * 22, 0); m.quaternion.setFromEuler(new THREE.Euler(y ? .5 : 1.15, 0, .35)).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, .35, .2).normalize(), a)); m.scale.setScalar(k); s.add(m); } });
+    const cam = new THREE.OrthographicCamera(-N * 11, N * 11, BITS.length * 11, -BITS.length * 11, 1, 400); cam.position.set(0, 0, 200); cam.lookAt(0, 0, 0); r.setRenderTarget(null); r.setPixelRatio(1); r.setSize(w * 2, h * 2, false); r.setClearColor(0, 0); r.render(s, cam);
+    const c = canvas(w, h), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.shadowColor = 'rgba(0,0,0,.85)'; g.shadowBlur = 5; g.shadowOffsetY = 2; g.drawImage(r.domElement, 0, 0, w, h); Object.assign(G, old); G.build(); return c;
+  }
   // Renders a weapon on its own, in full colour and as a green silhouette for the arena display.
   gun(id) {
     if (this.c.has(id)) return this.c.get(id); const G = this.g, old = { sun: G.sun, dir: G.dir, span: G.span }, r = G.r, w = 180, h = 104, o = gunMesh(id), s = new THREE.Scene(); G.light(s, STUDIO, 120); s.environmentIntensity = 1; const rim = new THREE.DirectionalLight('#cfe0ff', 2.4); rim.position.set(60, 60, -80); s.add(rim, o); o.updateMatrixWorld(true);
