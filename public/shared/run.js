@@ -239,6 +239,7 @@ export const WILD = {
   sniper: { name: 'Sniper', hp: 46, speed: 72, turn: 2.6, r: 20, dmg: 16, cost: 4, from: 10, most: 3 },
   burner: { name: 'Burner', hp: 80, speed: 62, turn: 2.2, r: 23, dmg: 9, cost: 4, from: 6, most: 2 },
   wasp: { name: 'Wasp', hp: 22, speed: 128, turn: 6, r: 15, dmg: 4, cost: 1.8, from: 5, most: 6, fly: true },
+  rival: { name: 'Rival', hp: 1050, speed: 128, turn: 5, r: 26, dmg: 7, boss: true },
   courier: { name: 'Courier', hp: 95, speed: 178, turn: 6, r: 20, dmg: 0 },
   crusher: { name: 'Crusher', hp: 2300, speed: 78, turn: 1.1, r: 54, dmg: 24, boss: true },
   hive: { name: 'Hive', hp: 2300, speed: 46, turn: 1, r: 52, dmg: 8, boss: true },
@@ -248,6 +249,14 @@ export const WILD = {
   hammer: { name: 'Hammer', hp: 1250, speed: 92, turn: 1.6, r: 40, dmg: 20, boss: true }, needle: { name: 'Needle', hp: 950, speed: 84, turn: 2, r: 32, dmg: 14, boss: true }
 };
 export const BOSSES = { crusher: { name: 'Crusher', list: ['crusher'] }, hive: { name: 'Hive', list: ['hive'] }, tower: { name: 'Lighthouse', list: ['tower'] }, twins: { name: 'Hammer and Needle', list: ['hammer', 'needle'] }, furnace: { name: 'Furnace', list: ['furnace'] }, train: { name: 'Freight Train', list: ['engine'] } };
+// The sectors. Each has its own floor and its own danger, which hurts enemies as well as you.
+export const PLACES = {
+  foundry: { name: 'Foundry', floor: 'grate', every: 4.6, text: 'Fire shoots out of the vents. It burns enemies too' }, cold: { name: 'Cold store', floor: 'ice', every: 4.4, text: 'Ice falls from the roof. Enemies it hits are frozen' },
+  yard: { name: 'Scrapyard', floor: 'dust', every: 6, text: 'A crane drops scrap. It flattens enemies too' }, power: { name: 'Power station', floor: 'plate', every: 6.4, text: 'Lightning strikes in long lines. It hits enemies too' },
+  range: { name: 'Firing range', floor: 'sand', every: 9, text: 'Shells cross the room row by row. They hit enemies too' }
+};
+export const ventsOf = salt => { const L = []; for (let i = 0; i < 6; i++) { const a = Math.sin(salt * 12.9898 + i * 78.233) * 43758.5453, b = Math.sin(salt * 39.346 + i * 11.135) * 24634.6345; L.push([Math.round(200 + (i % 3) * 400 + (a - Math.floor(a) - .5) * 220), Math.round(210 + (i > 2) * 340 + (b - Math.floor(b) - .5) * 190)]); } return L; }; // where the vents of a foundry are
+export const ARMS = { gatling: 'a gatling gun', shotgun: 'a shotgun', cannon: 'a grenade launcher', rail: 'a railgun', plasma: 'a plasma gun' }, NAMES = ['Dutch', 'Marlow', 'Pike', 'Tully', 'Bram', 'Odell', 'Hatch', 'Roscoe']; // what a rival can carry, and who they are
 export const BOMB_R = 105, OPEN = 6, ELITE = 1.4;  // reach of a bomb carrier, seconds a broken shield stays down, size of an elite
 export const tough = (sector, room) => (1 + .11 * (room - 1)) * 2.1 ** (sector - 1) * 1.3 ** Math.max(0, sector - 3), mean = (sector, room) => (1 + .04 * (room - 1)) * 1.32 ** (sector - 1) * 1.12 ** Math.max(0, sector - 3);
 export const budget = (sector, room, crew) => (8 + 9 * room + 34 * (sector - 1)) * [1, 1, 1.8, 2.6, 3.3][crew], MOST = 48; // MOST: enemies in the room at the same time
@@ -255,12 +264,12 @@ export const budget = (sector, room, crew) => (8 + 9 * room + 34 * (sector - 1))
 /* ---------- gates ---------- */
 export const DOORS = {
   start: { name: 'Start' }, fight: { name: 'Fight', text: '2 upgrades', picks: ['', ''] }, hard: { name: 'Hard fight', text: '3 upgrades', picks: ['', '', ''] }, elite: { name: 'Elite', text: '1 strong upgrade, 1 normal', picks: ['gold', ''] },
-  hold: { name: 'Hold out', text: 'Last 40 seconds: 3 upgrades', picks: ['', '', ''] }, repair: { name: 'Repair bay', text: 'Repairs you fully', picks: [] }, shop: { name: 'Workshop', text: 'Trade in a weapon', picks: ['swap'] },
+  duel: { name: 'Rival', text: 'Another mech: 2 strong upgrades, 1 normal', picks: ['gold', 'gold', ''] }, hold: { name: 'Hold out', text: 'Last 40 seconds: 3 upgrades', picks: ['', '', ''] }, repair: { name: 'Repair bay', text: 'Repairs you fully', picks: [] }, shop: { name: 'Workshop', text: 'Trade in a weapon', picks: ['swap'] },
   pact: { name: 'Bargain', text: 'Something strong, at a price', picks: ['pact'] }, vault: { name: 'Storage', text: 'Break crates against the clock: up to 3 upgrades', picks: [] },
   boss: { name: 'Boss', text: '4 upgrades, 1 of them strong', picks: ['gold', '', '', ''] }, on: { name: 'Next sector', text: 'Everything gets tougher' }, home: { name: 'Go home', text: 'Keep everything' }
 };
 // What makes a hard fight hard.
-export const TWISTS = { swarm: 'Twice as many, but weaker', fast: 'Fast enemies', shields: 'Everyone has a shield', bombs: 'Enemies explode when destroyed', rain: 'Shells fall from above', big: 'Fewer, but much bigger' };
+export const TWISTS = { swarm: 'Twice as many, but weaker', fast: 'Fast enemies', shields: 'Everyone has a shield', bombs: 'Enemies explode when destroyed', rain: 'Shells fall from above', big: 'Fewer, but much bigger', dark: 'The lights are out', split: 'The big ones break up into crawlers' };
 export const HOLD = 40, VAULT = 22, CRATES = 12; // seconds you have to hold out, seconds in the storage room, and crates in it
 // Only bosses pay, and not much: worth so many destroyed mechs in your own division. After the last sector you play on for the record.
 export const PAY = [0, 1.2, 1.6, 2.4], payOf = sector => PAY[sector] || 0;

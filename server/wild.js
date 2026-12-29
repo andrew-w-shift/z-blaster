@@ -1,7 +1,7 @@
 // The enemies of a Salvage Run: how they are made and how they think. R is the room they are in.
-import { DT, W, H } from '../public/shared/defs.js';
+import { DT, W, H, PAINTS } from '../public/shared/defs.js';
 import { GATES, cast, pushOut, newState, wrap, turnTo, UP, DOWN, LEFT, RIGHT, AIM } from '../public/shared/sim.js';
-import { WILD, ELITE, tough, mean } from '../public/shared/run.js';
+import { WILD, ELITE, ARMS, NAMES, tough, mean } from '../public/shared/run.js';
 import { route } from './bots.js';
 
 export const r1 = v => Math.round(v * 10) / 10, r3 = v => Math.round(v * 1000) / 1000, rand = (a, b) => a + Math.random() * (b - a), any = a => a[Math.floor(Math.random() * a.length)], far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -9,11 +9,12 @@ let wid = 1e6; // enemies count from here, so their numbers never meet those of 
 
 // What can be special about an elite. The name says what to expect.
 const KINDS = { Armored: { sh: .6 }, Quick: { speed: 1.45, hp: .8 }, Volatile: { bang: true }, Splitting: { split: 2 } };
-export function makeWild(kind, sector, room, crew, { elite = false, twist = '', risk = 0 } = {}) { // risk: the danger level
+export function makeWild(kind, sector, room, crew, { elite = false, twist = '', risk = 0, half = false } = {}) { // risk: the danger level
   const T = WILD[kind], id = wid++, big = elite || twist === 'big' && !T.boss && !T.part && kind !== 'courier', style = elite ? any(Object.keys(KINDS).filter(k => k !== 'Splitting' || kind !== 'carrier')) : '', K = KINDS[style] || {}, S = big ? ELITE : twist === 'swarm' && !T.boss ? .88 : 1, k = tough(sector, room), r = Math.round(T.r * (big ? 1.25 : 1));
-  const hp = Math.max(1, Math.round(T.hp * k * (T.boss || T.part ? [1, 1, 1.9, 2.8, 3.7][crew] / 1.5 : 1) * (elite ? 5 * (K.hp || 1) * (1 + .3 * (crew - 1)) : twist === 'big' ? 3 : twist === 'swarm' ? .55 : 1) * (risk > 0 ? 1.2 : 1) * (risk > 5 && T.boss ? 1.4 : 1)));
+  const hp = Math.max(1, Math.round(T.hp * k * (T.boss || T.part ? [1, 1, 1.9, 2.8, 3.7][crew] / 1.5 : 1) * (elite ? 5 * (K.hp || 1) * (1 + .3 * (crew - 1)) : twist === 'big' ? 3 : twist === 'swarm' ? .55 : 1) * (risk > 0 ? 1.2 : 1) * (risk > 5 && T.boss ? 1.4 : 1) * (half ? .62 : 1)));
   const sh = Math.round((T.shield ? T.shield * k * (elite ? 3 : 1) : 0) + (K.sh || 0) * hp + (twist === 'shields' && !T.boss && !T.shield ? 26 * k : 0)), speed = T.speed * rand(.92, 1.08) * (K.speed || 1) * (twist === 'fast' ? 1.35 : 1) * (sector > 3 ? 1.12 : 1) * (risk > 2 && !T.boss ? 1.1 : 1);
-  return { id, side: 'wild', kind, T, el: elite ? 1 : 0, z: S, K, name: (style ? style + ' ' : '') + T.name.toLowerCase().replace(/^./, c => style ? c : c.toUpperCase()), tag: '', mech: kind, div: 0, rating: 0, paint: 'steel', M: { r }, st: { speed, turn: T.turn * (big ? .8 : 1), r, id }, base: speed, s: newState(), hp, max: hp, sh, shMax: sh, hit: T.dmg * mean(sector, room) * (elite ? 1.35 : big ? 1.2 : 1) * (risk > 3 ? 1.25 : 1), slot: ['none'], w: 'none', arms: {}, mag: {}, inq: [], hist: [], by: new Map(), took: 0, dead: 0, prot: 0, shield: 0, bt: 0, hurtT: 0, carry: 0, spcd: 0, charge: 0, btn: 0, aim: 0, brain: { t: Math.floor(rand(0, 12)), cd: rand(.5, 1.8), side: Math.random() < .5 ? 1 : -1 } };
+  const rival = kind === 'rival', guns = rival ? Object.keys(ARMS).sort(() => Math.random() - .5).slice(0, 2) : null;
+  return { id, side: 'wild', kind, T, guns, gun: guns?.[0], el: elite ? 1 : 0, z: S, K, name: rival ? any(NAMES) : (style ? style + ' ' : '') + T.name.toLowerCase().replace(/^./, c => style ? c : c.toUpperCase()), tag: '', mech: kind, div: 0, rating: 0, paint: rival ? any(PAINTS.filter(p => !p.goal)).id : 'steel', M: { r }, st: { speed, turn: T.turn * (big ? .8 : 1), r, id }, base: speed, s: newState(), hp, max: hp, sh, shMax: sh, hit: T.dmg * mean(sector, room) * (elite ? 1.35 : big ? 1.2 : 1) * (risk > 3 ? 1.25 : 1), slot: ['none'], w: 'none', arms: {}, mag: {}, inq: [], hist: [], by: new Map(), took: 0, dead: 0, prot: 0, shield: 0, bt: 0, hurtT: 0, carry: 0, spcd: 0, charge: 0, btn: 0, aim: 0, brain: { t: Math.floor(rand(0, 12)), cd: rand(.5, 1.8), side: Math.random() < .5 ? 1 : -1 } };
 }
 
 // Is a mech at x, y moving into the outer wall of the arena?
@@ -84,6 +85,17 @@ const MIND = {
     const { R, e, B, s } = o; B.life = (B.life ?? 14) - DT; const near = q => Math.min(...R.up.map(p => far(p.s, q)), 999); if (B.life <= 0) { const g = GATES.map(g => [far(g, s) - near(g) * .5, g]).sort((a, b) => a[0] - b[0])[0][1]; B.to ||= g; if (far(B.to, s) < 70 || B.life < -9) { R.ev.push(['fled', r1(s.x), r1(s.y)]); R.remove(e, true); return false; } }
     else if (!B.to || (B.new -= DT) <= 0 || far(B.to, s) < 50 || near(B.to) < 170) { let b = null, bd = -1e9; for (let i = 0; i < 12; i++) { const p = { x: rand(70, W - 70), y: rand(70, H - 70) }, d = near(p) - far(p, s) * .35; if (d > bd) { bd = d; b = p; } } B.to = b; B.new = 2.5; }
     if (B.life <= 0 && !B.out) { B.out = true; B.to = null; return step(o); } if (--B.w2 > 0) { [o.mx, o.my] = B.dir; } else { B.w2 = 8; const g = route(R.A, s.x, s.y, B.to.x, B.to.y), n = Math.hypot(g[0] - s.x, g[1] - s.y) || 1; B.dir = [o.mx, o.my] = [(g[0] - s.x) / n, (g[1] - s.y) / n]; } o.face = Math.atan2(o.my, o.mx); return step(o);
+  },
+
+  // Another mech. It has two weapons, changes between them and jumps out of the way of your shots.
+  rival(o) {
+    const { R, e, B, s, d, f, face } = o, wild = e.hp < e.max * .5; B.dc = (B.dc || 0) - DT; if ((B.swap = (B.swap ?? 6) - DT) <= 0 && !(B.n > 0) && !(B.sight > 0)) { B.swap = wild ? 3.6 : 5.5; e.gun = e.guns[e.gun === e.guns[0] ? 1 : 0]; B.cd = Math.max(B.cd, .5); R.ev.push(['gear', e.id, e.gun]); }
+    if (B.dc <= 0 && !e.fling) for (const b of R.shots) { if (b.o.side !== 'crew') continue; const x = s.x - b.x, y = s.y - b.y, v = Math.hypot(b.vx, b.vy) || 1, c = (x * b.vy - y * b.vx) / v; if (Math.hypot(x, y) > 190 || x * b.vx + y * b.vy < 0 || Math.abs(c) > 36) continue; let k = Math.sign(c) || 1; const at = k => cast(R.A, s.x, s.y, s.x + b.vy / v * k * 130, s.y - b.vx / v * k * 130, e.st.r) || edge(s.x + b.vy / v * k * 110, s.y - b.vx / v * k * 110, e.st.r, b.vy * k, -b.vx * k); if (at(k)) k = -k; if (!at(k)) { e.fling = { x: b.vy / v * k * 600, y: -b.vx / v * k * 600, t: .2, hits: new Set() }; R.ev.push(['dash', e.id]); } B.dc = wild ? 1.7 : 2.6; break; }
+    if (B.sight > 0) { B.sight -= DT; if (B.sight > .28) B.a = turnTo(B.a, face, 1.8 * DT); s.h = B.a; if (B.sight <= 0) { R.shell(e, 'slug', B.a, e.hit * 2.2); B.cd = wild ? 1.1 : 1.8; } return hold(e, B.a); }
+    const near = e.gun === 'shotgun'; orbit(o, near ? 90 : 210, near ? 170 : 350, .9);
+    if (B.n > 0) { if ((B.next -= DT) <= 0) { B.n--; if (e.gun === 'gatling') { B.next = .075; R.shell(e, 'shell', s.h + rand(-.09, .09), e.hit * .6); } else if (near) { B.next = .42; for (let i = -3; i < 4; i++) R.shell(e, 'shell', s.h + i * .11, e.hit * .8); } else if (e.gun === 'cannon') { B.next = .24; const p = lead(f, .7); R.ev.push(['rain', e.id]); R.unsafe(p.x + rand(-50, 50), p.y + rand(-50, 50), 66, 1.05, e, e.hit * 1.9, 'shell'); } else { B.next = .5; R.scatter(e, 'spike', s.x, s.y, wild ? 18 : 13, { a0: face + B.n * .17, dmg: e.hit }); } } return step(o); }
+    if (B.cd > 0 || !B.see && e.gun !== 'cannon' || d > (near ? 260 : 640)) return step(o); if (e.gun === 'rail') { B.sight = wild ? .75 : 1; B.a = face; s.h = face; return true; }
+    B.n = { gatling: wild ? 22 : 15, shotgun: wild ? 3 : 2, cannon: wild ? 5 : 3, plasma: wild ? 3 : 2 }[e.gun]; B.next = .5; B.cd = { gatling: 1.5, shotgun: 1.3, cannon: 2.2, plasma: 1.9 }[e.gun] * (wild ? .75 : 1); R.ev.push(['ready', e.id]); return step(o);
   },
 
   /* ---------- bosses ---------- */

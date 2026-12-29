@@ -2,7 +2,7 @@
 import { MECHS, WEAPONS, PAINTS, MAX_UP, SP_CARRY, SP_COST, MIN_HP, DIVISIONS, DIV, divOf, gearCap, salvageOf, slots, free, upCost, power, magOf, armorHp, shieldHp, sector, FLOORS } from '../shared/defs.js';
 import { rankIcon } from './rank.js';
 import { newProfile, check, accept, further, bring, loseSalvage, fillCost, repairCost, mayPaint, clean, cleanTag, shop, STORE } from '../shared/profile.js';
-import { label, steps, WILD, ROOMS, HANDS, ROUTES, EXTRA, GOLD, PACT, DUO, APEX, MORE, ripe, DOORS } from '../shared/run.js';
+import { label, steps, PLACES, WILD, ROOMS, HANDS, ROUTES, EXTRA, GOLD, PACT, DUO, APEX, MORE, ripe, DOORS } from '../shared/run.js';
 import { SOURCE } from './runview.js';
 import { RISKS, KITS, GOALS, FOES, newBook, giver, fresh, everything, found } from '../shared/book.js';
 import { addPairs } from './gfx/models.js'; addPairs(DUO, APEX);
@@ -111,7 +111,7 @@ const pictureOf = o => art.gun((o.id in MORE ? 'x_' : '') + o.id)[0];
 const hint = (o, up) => { if (o.k === 'weapon') { const D = Object.values(DUO).find(D => D.guns.includes(o.id) && D.guns.some(q => up.w[q])); return D ? h('em', null, 'Pairs with ' + WEAPONS[D.guns.find(q => q !== o.id)].name) : null; } if (o.k === 'route' && o.n === 3 && up.w[o.id]?.slice(0, 3).filter(n => n > 2).length === 1) return h('em', null, 'Unlocks its final form: ' + APEX['top_' + o.id].name); if (o.k !== 'extra' || up.x[o.id]) return null; const G = Object.values(GOLD).find(g => g.needs.includes(o.id) && g.needs.some(q => q !== o.id && up.x[q])); return G ? h('em', null, 'Unlocks ' + G.name) : null; };
 const ui = { over: $('over'), me: () => me, ping: () => ping, busy: () => false, log, room(m, A) { $('sector').className = m.run ? 'run' : ''; $('sector').replaceChildren(); this.k = ''; if (m.run) return this.trail(m.run); $('where').replaceChildren('Arena ' + sector(m.x, m.y), h('small', null, DIVISIONS[m.div] + ' division')); if (m.mp) this.heat(m.mp, m); this.k = ''; },
   // Salvage Run: where you are, and the cards with upgrades. They come up once the room is cleared.
-  trail(s) { $('where').replaceChildren('Sector ' + s.sector + (s.risk ? ', danger ' + s.risk : ''), h('small', null, s.kind === 'boss' ? 'Boss' : DOORS[s.kind].name + (s.n ? ', room ' + s.n + ' of ' + ROOMS : ''))); $('sector').replaceChildren(...Array.from({ length: ROOMS + 1 }, (_, i) => h('i', { className: (i === s.n - 1 ? 'on ' : i < s.n - 1 ? 'did ' : '') + (i === ROOMS ? 'end' : ''), title: i === ROOMS ? 'Boss' : 'Room ' + (i + 1) }))); },
+  trail(s) { $('where').title = PLACES[s.at].name; $('where').replaceChildren('Sector ' + s.sector + (s.risk ? ', danger ' + s.risk : ''), h('small', null, (s.kind === 'boss' ? 'Boss' : DOORS[s.kind].name) + (s.kind === 'boss' ? '' : s.n ? ', room ' + s.n + ' of ' + ROOMS : ''))); $('sector').replaceChildren(...Array.from({ length: ROOMS + 1 }, (_, i) => h('i', { className: (i === s.n - 1 ? 'on ' : i < s.n - 1 ? 'did ' : '') + (i === ROOMS ? 'end' : ''), title: i === ROOMS ? 'Boss' : 'Room ' + (i + 1) }))); },
   kit() { this.sk = ''; this.k = ''; if (!$('build').hidden) this.build(true); },
   cards() {
     const st = game?.run?.st, on = offer && (st === 'clear' || st === 'start'), box = $('picks'); if (!on) { box.hidden = true; shown = ''; return; } const key = JSON.stringify(offer); if (key === shown) return; const again = shown && !box.hidden; shown = key; clearTimeout(this.cd); if (!again) box.hidden = true; const T = offer.type;

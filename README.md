@@ -58,6 +58,8 @@ A second way to play, alone or with up to three others. Press **Salvage Run** in
 - Clear five rooms full of enemies, then fight the boss of the sector. There are six bosses. After each one you can go home or carry on, and everything gets tougher.
 - You start by choosing one of three weapons and can carry three. All 17 weapons can turn up. Each has three routes of three steps, and the last step changes how the weapon works.
 - Certain weapons work together. Take two steps in both weapons of a pair and a card can turn up that combines them. There are 17 pairs.
+- Every sector is a different place: a foundry, a cold store, a scrapyard, a power station or a firing range. Each has a danger of its own that is shown before it strikes and hurts enemies as well as you.
+- Behind some gates waits a rival, a mech with two weapons that steps out of the way of your shots. From sector 4 on there are two bosses at once.
 - A weapon with two finished routes can take its final form, which goes a long way past what the weapon normally does. Each of the 17 weapons has its own.
 - There are 28 other upgrades, such as drones, circling blades and hits that set enemies on fire. Some improve the special of your mech. Eight gold upgrades unlock when you have both of the upgrades they need. Six bargains give you something strong at a price.
 - The gates show what comes next: a fight, a hard fight with a twist, an elite, holding out against the clock, a storage room full of crates, a workshop, a bargain or a repair bay.

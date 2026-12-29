@@ -136,6 +136,7 @@ const BODY = {
     torso(b) {
       b.plate([[20, 0], [24, 8], [17, 19], [-12, 22], [-22, 15], [-22, 1], [-10, -3], [12, -3]], 32, 'A', [0, 7, 0], null, { bevel: 2.6 }).box(2.4, 7, 20, 'glass', [21.8, 21, 0], [0, 0, .68], .8).box(1.6, 1.8, 18, 'glow', [24.6, 15.4, 0], null, .3).box(4, 6, 24, 'gun', [23, 9, 0], null, 1).plate([[10, 0], [6, 6], [-10, 7], [-15, 0]], 18, 'B', [-2, 28, 0], null, { bevel: 1.6 });
       b.mirror(() => { b.rod(6, 10, 'dark', [2, 13, 19], 'z', 22).plate([[15, -2], [14, 11], [6, 18], [-10, 18], [-17, 9], [-13, -4]], 10, 'A', [0, 10, 25], null, { bevel: 2.2 }).plate([[9, 2], [8, 9], [3, 13], [-7, 13], [-11, 7], [-9, 1]], 2.4, 'B', [0, 10, 31], null, { bevel: .7 }).cyl(3.4, 3.8, 15, 'dark', [-19, 28, 9], null, 18).ball(2.4, 'hot', [-19, 35.6, 9], [1, .4, 1]).box(9, 3, 7, 'dark', [-4, 36, 6], null, .7); for (let i = 0; i < 3; i++) b.box(1.4, 1.4, 8, 'steel', [-7 + i * 2.8, 37.6, 6], null, .2); }); b.decal(7, 8, 8, [6, 35.4, 0], [-PI / 2, 0, -PI / 2]); } },
+  get rival() { return this.rival_ ||= { ...this.hunter, metal: '#3b3734' }; },
   // Enemies in a Salvage Run: machines left behind in the yards, patched together from scrap.
   crawler: { metal: '#5a4a3e', hip: 9, legs: 'claw', at: [[6, 5, 15, 12], [6, -5, 15, -12], [-6, 5, -14, 13], [-6, -5, -14, -13]], mounts: [], ws: 1, lean: .8,
     hips(b) { b.box(17, 4.4, 9, 'dark', [-1, 0, 0], null, 1).cyl(4, 4, 3, 'gun', [0, 2.6, 0], null, 20); },
@@ -263,6 +264,8 @@ const BODY = {
       b.mirror(() => { b.rod(4, 8, 'dark', [0, 18, 10], 'z', 18).box(20, 8, 7, 'gun', [2, 18, 17], null, 1.2).rod(2.2, 40, 'steel', [30, 19, 17], 'x', 16).lathe([[0, 12], [1.2, 4], [3, 0], [0, -1]], 'chrome', [49, 19, 17], [0, 0, -PI / 2], 16).box(14, 2, 3, 'volt', [6, 22.6, 17], null, .4); for (let i = 0; i < 4; i++) b.ring(3.2, .8, 'copper', [16 + i * 6, 19, 17], [0, PI / 2, 0], 16); b.plate([[0, 0], [-16, 12], [-26, 26], [-20, 10], [-9, -2]], 2, 'A', [-8, 22, 8], [.35, 0, 0], { bevel: .7 }); }); } }
 };
 // Four ducted fans round a small gun
+// A bale of pressed scrap, dropped by the crane.
+export const SCRAP = b => { b.box(74, 54, 62, 'rust', [0, 27, 0], null, 5); for (const [x, y, z, r, m] of [[-20, 50, 12, .3, 'gun'], [18, 53, -14, -.4, 'A'], [30, 24, 22, .5, 'steel'], [-34, 22, -16, -.3, 'dark'], [4, 30, 31, .2, 'gun'], [-10, 26, -31, -.25, 'A']]) b.box(30, 18, 24, m, [x, y, z], [r, r * 2, r], 2.4); for (const z of [-20, 20]) b.box(77, 57, 4, 'dark', [0, 27, z], null, .8); b.box(4, 57, 65, 'dark', [0, 27, 0], null, .8).ring(8, 2, 'steel', [0, 62, 0], null, 24).cyl(12, 12, 8, 'gun', [28, 50, 10], [PI / 2, .3, 0], 24, 1).rod(2.4, 46, 'copper', [-8, 58, -6], 'x', 12); };
 export const DRONE = b => { b.box(11, 4.6, 6, 'A', [0, 0, 0], null, 1.2).ball(2.2, 'glow', [5.6, .2, 0], [.7, 1, 1], 14).rod(.9, 8, 'steel', [5, -3, 0], 'x', 10).box(5, 2, 7, 'hazard', [-2, 2.2, 0], null, .4); for (const [x, z] of [[6, 8], [6, -8], [-6, 8], [-6, -8]]) b.box(1.4, 1.2, 7, 'gun', [x * .5, .6, z * .5], [0, Math.atan2(x, z), 0], .3).ring(3.9, .8, 'dark', [x, 1, z], [PI / 2, 0, 0], 20).cyl(1, 1, 1.6, 'steel', [x, 1, z], null, 10, .2).box(7, .4, 1, 'steel', [x, 1.8, z], [0, x + z, 0], .1); };
 
 const cache = new Map(), once = (k, fn) => { if (!cache.has(k)) cache.set(k, fn()); return cache.get(k); };
@@ -282,7 +285,7 @@ export class Mech {
     this.legs = D.at.map(([hx, hz, fx, fz], i) => { const up = mesh(gu, this.mat), lo = mesh(gl, this.mat), ft = mesh(gf, this.mat); this.root.add(up, lo, ft); return { up, lo, ft, hip: new THREE.Vector3(hx, 0, hz), home: new THREE.Vector3(fx, 0, fz), pole: D.pole ? new THREE.Vector3(...D.pole) : new THREE.Vector3(fx, 14, fz).normalize(), ph: D.at.length === 2 ? i * .5 : D.at.length === 4 ? [0, .5, .5, 0][i] : [0, .5, .5, 0, 0, .5][i] }; });
     this.walk = 0; this.h = 0; this.amt = 0; this.kick = 0; this.mv = 0; this.time = Math.random() * 9; this.pose(0);
   }
-  arm(id) { if (id === this.weapon) return; this.weapon = id; if (!this.D.mounts.length) return; for (const g of this.guns) g.removeFromParent(); const W = partGeo(WEAPONS, id, this.paint), D = this.D; this.guns = D.mounts.map(([x, y, z]) => { const g = mesh(W, this.mat); g.position.set(x, y, z); g.scale.set(D.ws, D.ws, D.ws * (z < 0 ? -1 : 1)); g.userData.x = x; this.torso.add(g); return g; }); }
+  arm(id) { if (id === this.weapon) return; this.weapon = id; if (!this.D.mounts.length || id === 'none') return; for (const g of this.guns) g.removeFromParent(); const W = partGeo(WEAPONS, id, this.paint), D = this.D; this.guns = D.mounts.map(([x, y, z]) => { const g = mesh(W, this.mat); g.position.set(x, y, z); g.scale.set(D.ws, D.ws, D.ws * (z < 0 ? -1 : 1)); g.userData.x = x; this.torso.add(g); return g; }); }
   // h: hull angle, t: turret angle, speed and dir: world movement
   update(dt, x, z, h, t, speed, dir) {
     this.time += dt; this.root.position.set(x, 0, z); this.root.rotation.y = -h; this.walk += speed * dt; this.amt += (Math.min(1, speed / 90) - this.amt) * Math.min(1, dt * 9); if (speed > 8) { const d = dir - h; this.mv += Math.atan2(Math.sin(d - this.mv), Math.cos(d - this.mv)) * Math.min(1, dt * 9); }
