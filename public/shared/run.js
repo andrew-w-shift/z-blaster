@@ -210,15 +210,19 @@ export function options(up) {
 }
 export function apply(up, o) {
   if (o.k === 'swap') { up.w = Object.fromEntries(Object.entries(up.w).map(([id, w]) => id === o.old ? [o.id, [...o.lv]] : [id, w])); for (const id in DUO) if (up.x[id] && !paired(up, id)) delete up.x[id]; for (const id in APEX) if (up.x[id] && !crowned(up, id)) delete up.x[id]; return; }
-  if (o.k === 'first') up.w = { [o.id]: [0, 0, 0] }; else if (o.k === 'weapon') up.w[o.id] = [0, 0, 0]; else if (o.k === 'route') up.w[o.id][o.r] = (up.w[o.id][o.r] || 0) + 1; else up.x[o.id] = (up.x[o.id] || 0) + 1;
+  if (o.k === 'first') up.w = { [o.id]: [0, 0, 0] }; else if (o.k === 'weapon') up.w[o.id] = [0, 0, 0]; else if (o.k === 'route') up.w[o.id][o.r] = (up.w[o.id][o.r] || 0) + (o.two ? 2 : 1); else up.x[o.id] = (up.x[o.id] || 0) + 1;
 }
 // Three to choose from. type: '' any, 'first' the weapon you start with, 'gold' only strong ones, 'swap' trade in a weapon.
 export function deal(up, type = '', n = 3, rnd = Math.random) {
   const pick = a => a.splice(Math.floor(rnd() * a.length), 1)[0], out = [], own = Object.keys(up.w); if (type === 'first') { const a = [...FIRST]; return Array.from({ length: n }, () => ({ k: 'first', id: pick(a) })); }
   if (type === 'pact') { const a = Object.keys(PACT).filter(id => !up.x[id]); while (out.length < n && a.length) out.push({ k: 'pact', id: pick(a), n: 1 }); return out; }
   if (type === 'swap') { const a = RUN_WEAPONS.filter(id => !up.w[id]), sum = id => up.w[id].reduce((s, q) => s + q, 0), old = [...own].sort((p, q) => sum(p) - sum(q)); return Array.from({ length: n }, (_, i) => { const from = old[i % old.length], lv = [0, 0, 0]; for (let k = Math.min(9, sum(from) + 1); k > 0; k--) { const r = [0, 1, 2].filter(r => lv[r] < 3).sort((p, q) => lv[q] - lv[p]); lv[r[rnd() < .6 ? 0 : Math.floor(rnd() * r.length)]]++; } return { k: 'swap', id: pick(a), old: from, lv }; }); }
+  if (type === 'bench') { // two steps at once for a weapon you carry
+    const R = own.flatMap(id => [0, 1, 2].filter(r => up.w[id][r] < 2).map(r => ({ k: 'route', id, r, n: up.w[id][r] + 2, two: 1 }))), M = own.flatMap(id => [0, 1, 2].filter(r => up.w[id][r] === 2).map(r => ({ k: 'route', id, r, n: 3 }))); while (out.length < n && (R.length || M.length)) out.push(pick(R.length ? R : M)); for (const id of own) if (out.length < n) out.push({ k: 'route', id, r: 3, n: (up.w[id][3] || 0) + 2, two: 1 }); return out;
+  }
   let L = options(up); if (type === 'gun') L = L.filter(o => o.k === 'weapon'); const take = P => { let t = rnd() * P.reduce((s, o) => s + o.v, 0), o = P[P.length - 1]; for (const q of P) if ((t -= q.v) <= 0) { o = q; break; } out.push(o); L = L.filter(q => q !== o); };
   if (type === 'gold') while (out.length < n && L.some(o => o.top)) take(L.filter(o => o.top)); const guns = L.filter(o => o.k === 'weapon'); if (type !== 'gold' && guns.length && steps(up) > 1) take(guns); // weapons come up until your hands are full
+  const own2 = L.filter(o => o.k === 'route' && o.r < 3); if (type === '' && n > 2 && own2.length && rnd() < .35) take(own2); // a third of the time one card is certain to be for a weapon you carry
   while (out.length < n && L.length) take(L.filter(o => o.k !== 'weapon').length ? L.filter(o => o.k !== 'weapon') : L); return out.map(({ v, top, ...o }) => o);
 }
 export const label = o => { // the words on a card. n: which step, of: how many there are
@@ -228,7 +232,7 @@ export const label = o => { // the words on a card. n: which step, of: how many 
   if (o.k === 'apex') return { name: APEX[o.id].name, sub: 'Final form: ' + WEAPONS[APEX[o.id].gun].name, text: APEX[o.id].text, gold: true, apex: true };
   if (o.k === 'duo') return { name: DUO[o.id].name, sub: DUO[o.id].guns.map(q => WEAPONS[q].name).join(' + '), text: DUO[o.id].text, gold: true };
   if (o.k === 'gold') return { name: GOLD[o.id].name, sub: GOLD[o.id].needs.map(q => EXTRA[q].name).join(' + '), text: GOLD[o.id].text, gold: true }; if (o.k === 'extra') { const E = EXTRA[o.id]; return { name: E.name, sub: 'Works on everything', text: Array.isArray(E.text) ? E.text[o.n - 1] : E.text, n: o.n, of: E.max }; }
-  if (o.r > 2) return { name: 'Master', sub: W.name, text: 'Hits 20% harder. You can take this as often as you like.', n: 0 }; const Q = ROUTES[o.id][o.r]; return { name: Q.name, sub: W.name, text: Q.steps[o.n - 1], n: o.n, of: 3, gold: o.n > 2 };
+  if (o.r > 2) return { name: 'Master', sub: W.name, text: o.two ? 'Hits 44% harder.' : 'Hits 20% harder. You can take this as often as you like.', n: 0 }; const Q = ROUTES[o.id][o.r]; return { name: Q.name, sub: W.name + (o.two ? ', two steps' : ''), text: (o.two ? Q.steps[o.n - 2] + ' ' : '') + Q.steps[o.n - 1], n: o.n, of: 3, gold: o.n > 2 };
 };
 
 /* ---------- enemies ---------- */
@@ -278,11 +282,15 @@ export const budget = (sector, room, crew) => (8 + 9 * room + 34 * (sector - 1))
 export const DOORS = {
   start: { name: 'Start' }, fight: { name: 'Fight', text: '2 upgrades', picks: ['', ''] }, hard: { name: 'Hard fight', text: '3 upgrades', picks: ['', '', ''] }, elite: { name: 'Elite', text: '1 strong upgrade, 1 normal', picks: ['gold', ''] },
   duel: { name: 'Rival', text: 'Another mech: 2 strong upgrades, 1 normal', picks: ['gold', 'gold', ''] }, pads: { name: 'Switches', text: 'Turn on all four: 3 upgrades', picks: ['', '', ''] }, hunt: { name: 'Hunt', text: 'Catch couriers against the clock: up to 3 upgrades', picks: [] }, hold: { name: 'Hold out', text: 'Last 40 seconds: 3 upgrades', picks: ['', '', ''] }, repair: { name: 'Repair bay', text: 'Repairs you fully', picks: [] }, shop: { name: 'Workshop', text: 'Trade in a weapon', picks: ['swap'] },
+  cart: { name: 'Cart', text: 'Push it to the other side: 3 upgrades', picks: ['', '', ''] }, luck: { name: 'Three crates', text: 'Break one and see', picks: ['', ''] }, bench: { name: 'Weapon bench', text: 'Two steps at once for a weapon', picks: ['bench'] },
   pact: { name: 'Bargain', text: 'Something strong, at a price', picks: ['pact'] }, vault: { name: 'Storage', text: 'Break crates against the clock: up to 3 upgrades', picks: [] },
   boss: { name: 'Boss', text: '4 upgrades, 1 of them strong', picks: ['gold', '', '', ''] }, on: { name: 'Next sector', text: 'Everything gets tougher' }, home: { name: 'Go home', text: 'Keep everything' }
 };
 // What makes a hard fight hard.
-export const TWISTS = { swarm: 'Twice as many, but weaker', fast: 'Fast enemies', shields: 'Everyone has a shield', bombs: 'Enemies explode when destroyed', rain: 'Shells fall from above', big: 'Fewer, but much bigger', dark: 'The lights are out', split: 'The big ones break up into crawlers' };
+export const TWISTS = { swarm: 'Twice as many, but weaker', fast: 'Fast enemies', shields: 'Everyone has a shield', bombs: 'Enemies explode when destroyed', rain: 'Shells fall from above', big: 'Fewer, but much bigger', dark: 'The lights are out', split: 'The big ones break up into crawlers', close: 'Fire closes in from the walls', turbo: 'Everyone is faster, you too', again: 'Every enemy gets up once more' };
+export const CALM = ['repair', 'shop', 'pact', 'bench']; // rooms without enemies
+// The way the cart takes. p: 0 at the start, 1 at the end
+export const cartAt = p => ({ x: 175 + 850 * p, y: 380 + Math.sin(p * Math.PI * 2) * 150 }), CART = 110; // CART: how close you have to be to push it
 export const HUNT = 24, PREY = 6, HOLD = 40, VAULT = 22, CRATES = 12; // seconds you have to hold out, seconds in the storage room, and crates in it
 // Only bosses pay, and not much: worth so many destroyed mechs in your own division. After the last sector you play on for the record.
 export const PAY = [0, 1.2, 1.6, 2.4], payOf = sector => PAY[sector] || 0;

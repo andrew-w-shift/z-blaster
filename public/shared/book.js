@@ -30,6 +30,7 @@ export const GOALS = {
   top: { name: 'Danger 8', text: 'Destroy the boss of sector 3 at danger 8.', paint: 'gold', ok: s => boss(s) && s.sector === SECTORS && s.risk > 7 }, apex: { name: 'Final form', text: 'Take the final form of a weapon.', ok: s => sum(s.up, APEX) > 0 }, fast: { name: 'Quick', text: 'Destroy the boss of sector 1 within 6 minutes.', ok: s => boss(s) && s.sector === 1 && s.secs < 360 },
   vault: { name: 'Empty shelves', text: 'Break all ' + CRATES + ' crates in one storage room.', ok: s => s.at === 'clear' && s.type === 'vault' && s.broken >= CRATES }, hold: { name: 'Untouched', text: 'Hold out for 40 seconds without losing any health.', ok: s => s.at === 'clear' && s.type === 'hold' && !s.lost },
   close: { name: 'Close call', text: 'Clear a room with less than 5 health left.', ok: s => s.at === 'clear' && s.type !== 'start' && s.hp < 5 && s.hp > 0 }, deep: { name: 'Sector 5', text: 'Reach sector 5.', ok: s => s.sector > 4 },
+  cart: { name: 'Express', text: 'Push a cart across without an enemy ever stopping it.', ok: s => s.at === 'clear' && s.type === 'cart' && !s.stops },
   crew: { name: 'Repair crew', text: 'Get three teammates back on their feet.', of: 3, n: b => b.k.help || 0 }, all: { name: 'Seen it all', text: 'Find every upgrade in the logbook.', of: Object.keys(MORE).length, n: b => b.x.length }
 };
 export const reached = (id, b, s) => { const G = GOALS[id]; return G.n ? G.n(b) >= G.of : !!s && !!G.ok(s); };

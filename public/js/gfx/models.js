@@ -319,6 +319,13 @@ const BODY = {
 // Four ducted fans round a small gun
 // A bale of pressed scrap, dropped by the crane.
 export const SCRAP = b => { b.box(74, 54, 62, 'rust', [0, 27, 0], null, 5); for (const [x, y, z, r, m] of [[-20, 50, 12, .3, 'gun'], [18, 53, -14, -.4, 'A'], [30, 24, 22, .5, 'steel'], [-34, 22, -16, -.3, 'dark'], [4, 30, 31, .2, 'gun'], [-10, 26, -31, -.25, 'A']]) b.box(30, 18, 24, m, [x, y, z], [r, r * 2, r], 2.4); for (const z of [-20, 20]) b.box(77, 57, 4, 'dark', [0, 27, z], null, .8); b.box(4, 57, 65, 'dark', [0, 27, 0], null, .8).ring(8, 2, 'steel', [0, 62, 0], null, 24).cyl(12, 12, 8, 'gun', [28, 50, 10], [PI / 2, .3, 0], 24, 1).rod(2.4, 46, 'copper', [-8, 58, -6], 'x', 12); };
+// A mine cart full of scrap. It looks along x.
+export const CART = b => {
+  b.plate([[-36, 14], [36, 14], [44, 46], [-44, 46]], 46, 'rust', [0, 0, 0], null, { bevel: 2.6 }).box(92, 5, 54, 'gun', [0, 46, 0], null, 1.6).box(74, 6, 40, 'dark', [0, 11, 0], null, 1.4).box(82, 1.6, 44, 'dark', [0, 48.6, 0], null, .4); for (const x of [-26, 0, 26]) b.box(4, 32, 50.5, 'gun', [x, 30, 0], null, .8);
+  b.mirror(() => { for (const x of [-22, 22]) b.rod(10, 6, 'steel', [x, 10, 24], 'z', 28).rod(12, 2.4, 'gun', [x, 10, 21], 'z', 28).rod(3.4, 9, 'dark', [x, 10, 25], 'z', 16); b.box(60, 7, 1.6, 'hazard', [0, 38, 24.4], null, .4); });
+  for (const [x, y, z, r, m] of [[-24, 54, 8, .4, 'steel'], [4, 55, -10, -.5, 'gun'], [24, 54, 9, .8, 'A'], [-8, 58, 12, 1.1, 'copper'], [-22, 55, -12, -.2, 'olive'], [18, 58, -8, .2, 'brass']]) b.box(23, 12, 16, m, [x, y, z], [r, r * 2, r], 1.8); b.ring(8, 2.2, 'steel', [-2, 64, 0], [.6, .3, 0], 26).rod(2, 36, 'copper', [8, 62, 4], 'x', 12).cyl(9, 9, 7, 'brass', [26, 62, -4], [.5, .3, .2], 24, .8);
+  b.rod(2.6, 26, 'steel', [-48, 42, 0], 'z', 16).box(12, 3, 3, 'gun', [-44, 42, 10], null, .5).box(12, 3, 3, 'gun', [-44, 42, -10], null, .5).ball(4.4, 'glow', [46, 40, 0], [.6, 1, 1.6], 20);
+};
 export const DRONE = b => { b.box(11, 4.6, 6, 'A', [0, 0, 0], null, 1.2).ball(2.2, 'glow', [5.6, .2, 0], [.7, 1, 1], 14).rod(.9, 8, 'steel', [5, -3, 0], 'x', 10).box(5, 2, 7, 'hazard', [-2, 2.2, 0], null, .4); for (const [x, z] of [[6, 8], [6, -8], [-6, 8], [-6, -8]]) b.box(1.4, 1.2, 7, 'gun', [x * .5, .6, z * .5], [0, Math.atan2(x, z), 0], .3).ring(3.9, .8, 'dark', [x, 1, z], [PI / 2, 0, 0], 20).cyl(1, 1, 1.6, 'steel', [x, 1, z], null, 10, .2).box(7, .4, 1, 'steel', [x, 1.8, z], [0, x + z, 0], .1); };
 
 const cache = new Map(), once = (k, fn) => { if (!cache.has(k)) cache.set(k, fn()); return cache.get(k); };
