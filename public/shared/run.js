@@ -284,6 +284,12 @@ export const WILD = {
   hammer: { name: 'Hammer', hp: 1250, speed: 92, turn: 1.6, r: 40, dmg: 20, boss: true }, needle: { name: 'Needle', hp: 950, speed: 84, turn: 2, r: 32, dmg: 14, boss: true }
 };
 export const BOSSES = { crusher: { name: 'Crusher', list: ['crusher'] }, hive: { name: 'Hive', list: ['hive'] }, tower: { name: 'Lighthouse', list: ['tower'] }, twins: { name: 'Hammer and Needle', list: ['hammer', 'needle'] }, furnace: { name: 'Furnace', list: ['furnace'] }, train: { name: 'Freight Train', list: ['engine'] }, digger: { name: 'Digger', list: ['digger'] }, magnet: { name: 'Magnet', list: ['magnet'] }, foreman: { name: 'Foreman', list: ['foreman'], last: true } }; // last: waits at the end of every third sector
+// What a boss can be fitted with from sector 2 on. It shows on its roof. every: seconds between two uses, not: bosses it makes no sense on
+export const MODS = {
+  mortars: { name: 'Mortars', text: 'Drops shells near you all the time', every: 5.4 }, oil: { name: 'Burning oil', text: 'Leaves a trail of fire', every: .12, not: ['tower'] }, mines: { name: 'Mine rack', text: 'Leaves bombs behind', every: 2.3, not: ['tower'] },
+  wasps: { name: 'Wasps', text: 'Keeps sending Wasps', every: 11 }, volt: { name: 'Lightning', text: 'Lightning runs along the floor towards you', every: 5.8 }, spikes: { name: 'Spikes', text: 'Fires a ring of spikes', every: 4.8 },
+  nest: { name: 'Crawler nest', text: 'Crawlers climb out as it gets damaged', every: .5 }, armor: { name: 'Extra armor', text: 'Can take a third more damage', every: 9e9 }, motor: { name: 'Second engine', text: 'Moves a third faster', every: 9e9, not: ['tower', 'engine', 'digger'] }
+};
 // The sectors. Each has its own floor and its own danger, which hurts enemies as well as you.
 export const PLACES = {
   foundry: { name: 'Foundry', floor: 'grate', every: 4.6, text: 'Fire shoots out of the vents. It burns enemies too' }, cold: { name: 'Cold store', floor: 'ice', every: 4.4, text: 'Ice falls from the roof. Enemies it hits are frozen' },

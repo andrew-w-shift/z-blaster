@@ -2,7 +2,7 @@
 import { MECHS, WEAPONS, PAINTS, MAX_UP, SP_CARRY, SP_COST, MIN_HP, DIVISIONS, DIV, divOf, gearCap, salvageOf, slots, free, upCost, power, magOf, armorHp, shieldHp, sector, FLOORS } from '../shared/defs.js';
 import { rankIcon } from './rank.js';
 import { newProfile, check, accept, further, bring, loseSalvage, fillCost, repairCost, mayPaint, clean, cleanTag, shop, STORE } from '../shared/profile.js';
-import { label, steps, PLACES, WILD, ROOMS, HANDS, ROUTES, EXTRA, GOLD, PACT, DUO, APEX, MORE, ripe, DOORS, TWISTS, BOSSES } from '../shared/run.js';
+import { label, steps, PLACES, WILD, ROOMS, HANDS, ROUTES, EXTRA, GOLD, PACT, DUO, APEX, MORE, MODS, ripe, DOORS, TWISTS, BOSSES } from '../shared/run.js';
 import { SOURCE } from './runview.js';
 import { RISKS, KITS, GOALS, FOES, GIFTS, dayOf, today, newBook, giver, fresh, everything, found } from '../shared/book.js';
 import { addPairs } from './gfx/models.js'; addPairs(DUO, APEX);
@@ -113,7 +113,7 @@ const ui = { over: $('over'), me: () => me, ping: () => ping, busy: () => false,
   // Salvage Run: where you are, and the cards with upgrades. They come up once the room is cleared.
   trail(s) { $('where').title = PLACES[s.at].name; $('where').replaceChildren('Sector ' + s.sector + (s.day ? ', daily' : s.risk ? ', danger ' + s.risk : ''), h('small', null, (s.kind === 'boss' ? 'Boss' : DOORS[s.kind].name) + (s.kind === 'boss' ? '' : s.n ? ', room ' + s.n + ' of ' + ROOMS : ''))); $('sector').replaceChildren(...Array.from({ length: ROOMS + 1 }, (_, i) => h('i', { className: (i === s.n - 1 ? 'on ' : i < s.n - 1 ? 'did ' : '') + (i === ROOMS ? 'end' : ''), title: i === ROOMS ? 'Boss' : 'Room ' + (i + 1) }))); },
   // A boss is announced on a steel plate that slides through the picture.
-  plate(kinds, small) { const L = [...new Set(kinds)], box = $('plate'); clearTimeout(this.pt); box.className = L.length > 1 ? 'two' : ''; box.replaceChildren(...L.map(k => h('div', null, h('img', { src: art.foe(k), alt: '' }), h('section', null, h('small', null, small), h('b', null, k === 'rival' ? [...game.ents.values()].find(e => e.info.mech === 'rival')?.info.name || 'Rival mech' : WILD[k].name), h('p', null, FOES[k]))))); void box.offsetWidth; box.classList.add('on'); play('gate', .9, 0, .7); play('shift', .6, 0, .6); this.pt = setTimeout(() => { box.classList.replace('on', 'off'); }, 2900); },
+  plate(kinds, small, fit) { const L = [...new Set(kinds)], box = $('plate'); clearTimeout(this.pt); box.className = L.length > 1 ? 'two' : ''; box.replaceChildren(...L.map(k => h('div', null, h('img', { src: art.foe(k), alt: '' }), h('section', null, h('small', null, small), h('b', null, k === 'rival' ? [...game.ents.values()].find(e => e.info.mech === 'rival')?.info.name || 'Rival mech' : WILD[k].name), h('p', null, FOES[k]), ...(fit?.[kinds.indexOf(k)] || []).map(m => h('p', { class: 'fit' }, h('b', null, MODS[m].name), ' ' + MODS[m].text + '.')))))); void box.offsetWidth; box.classList.add('on'); play('gate', .9, 0, .7); play('shift', .6, 0, .6); this.pt = setTimeout(() => { box.classList.replace('on', 'off'); }, 2900); },
   kit() { this.sk = ''; this.k = ''; if (!$('build').hidden) this.build(true); },
   cards() {
     const st = game?.run?.st, on = offer && (st === 'clear' || st === 'start'), box = $('picks'); if (!on) { box.hidden = true; shown = ''; return; } const key = JSON.stringify(offer); if (key === shown) return; const again = shown && !box.hidden; shown = key; clearTimeout(this.cd); if (!again) box.hidden = true; const T = offer.type;

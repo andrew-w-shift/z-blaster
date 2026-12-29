@@ -2,11 +2,11 @@
 // A Run is one team and its journey. A RunRoom is the room they are in. Normal arenas know nothing about any of this.
 import { TICK, DT, W, H, GATE, SNAP_EVERY, MECHS, WEAPONS, ITEMS, divOf, divLevel, salvageOf, cashOf, SP_CARRY } from '../public/shared/defs.js';
 import { makeArena, GATES, cast, pushOut, bounce, wrap, FIRE } from '../public/shared/sim.js';
-import { CREW, ROOMS, SECTORS, REVIVE, HELP, REST, WILD, BOSSES, BOMB_R, OPEN, MOST, HOLD, HUNT, PREY, VAULT, CRATES, DOORS, TWISTS, PACT, AMMO, HOT, COLD, ICE, WEAK, SIGHT, BARE, DUO, APEX, PLACES, CALM, TOOLS, REACH, CART, cartAt, ventsOf, paired, crowned, newUp, kit, speedOf, might, pace, warm, steps, deal, apply, tough, budget, payOf, better } from '../public/shared/run.js';
+import { CREW, ROOMS, SECTORS, REVIVE, HELP, REST, WILD, BOSSES, MODS, BOMB_R, OPEN, MOST, HOLD, HUNT, PREY, VAULT, CRATES, DOORS, TWISTS, PACT, AMMO, HOT, COLD, ICE, WEAK, SIGHT, BARE, DUO, APEX, PLACES, CALM, TOOLS, REACH, CART, cartAt, ventsOf, paired, crowned, newUp, kit, speedOf, might, pace, warm, steps, deal, apply, tough, budget, payOf, better } from '../public/shared/run.js';
 import { bring } from '../public/shared/profile.js';
 import { KITS, GOALS, RISKS, GIFTS, dayOf, newBook, note, reached } from '../public/shared/book.js';
 import { Room, makeEnt } from './room.js';
-import { makeWild, edge, think, r1, r3, rand, any, far } from './wild.js';
+import { fitted, makeWild, edge, think, r1, r3, rand, any, far } from './wild.js';
 import { mate, choice } from './mate.js';
 
 const mix = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -14,13 +14,16 @@ const NORMAL = Object.keys(BOSSES).filter(id => !BOSSES[id].last); // the bosses
 const plain = up => (1 + .05 * steps(up)) * might(up); // how hard everything hits that is not one of your weapons
 
 export class Run {
-  constructor(world, risk = 0, day = '') { this.world = world; this.day = day; this.rules = day ? dayOf(day) : null; this.risk = day ? 0 : risk; this.sector = 1; this.n = 0; this.crew = []; this.div = 0; this.dealt = 0; this.over = 0; this.kills = 0; this.time = 0; this.bosses = this.rules?.bosses || mix(NORMAL); this.places = this.rules ? [this.rules.place] : mix(Object.keys(PLACES)); this.shops = 0; this.next('start', -1); }
+  constructor(world, risk = 0, day = '') { this.world = world; this.day = day; this.rules = day ? dayOf(day) : null; this.risk = day ? 0 : risk; this.sector = 1; this.n = 0; this.crew = []; this.div = 0; this.dealt = 0; this.over = 0; this.kills = 0; this.time = 0; this.bosses = this.rules?.bosses || mix(NORMAL); this.places = this.rules ? [this.rules.place] : mix(Object.keys(PLACES)); this.mods = this.rules?.mods || mix(Object.keys(MODS)); this.shops = 0; this.next('start', -1); }
   // the parts of a World that a room asks for
   at() { return null; } map() { return undefined; } move() {} home() {}
   get people() { return this.crew.filter(e => !e.pal); } get mate() { return this.crew.find(e => e.pal); }
   get open() { return !this.over && this.people.length < CREW; }
   get boss() { const i = this.sector - 1, L = this.bosses; if (this.sector % SECTORS === 0 && NORMAL.includes(L[0]) && new Set(L).size > 2) return 'foreman'; return L[i % L.length]; }
   get second() { if (this.sector <= SECTORS) return ''; const L = this.bosses, i = this.sector % L.length; for (let k = 0; k < L.length; k++) { const q = L[(i + k) % L.length]; if (q !== this.boss && !['tower', 'train', 'twins'].includes(q)) return q; } return ''; } // later sectors have two bosses at once
+  // What the bosses of this sector are fitted with: nothing in sector 1, one thing each after that, two from sector 6 on
+  extras(kind, i = 0) { const s = this.sector, L = this.mods, n = s < 2 ? this.risk > 1 ? 1 : 0 : s > 5 ? 2 : 1, out = []; for (let k = 0; out.length < n && k < L.length; k++) { const m = L[((s - 1) * 2 + i * n + k) % L.length]; if (!MODS[m].not?.includes(kind) && !out.includes(m)) out.push(m); } return out; }
+  get lineup() { const b = this.second; return [...BOSSES[this.boss].list, ...(b ? BOSSES[b].list : [])].map((k, i) => ({ k, half: !!b, mods: k === 'needle' ? [] : this.extras(k, i) })); }
   place(next = 0) { return this.places[(this.sector - 1 + next) % this.places.length]; }
   enter(o) {
     if (this.crew.length >= CREW && this.mate) this.leave(this.mate); const e = this.make(o), K = this.rules ? GIFTS[this.rules.gift] : o.kit && e.book?.f.some(f => GOALS[f].kit === o.kit) ? KITS[o.kit] : {}, late = Math.max(0, this.dealt - 1); this.room.add(e); e.rr += K.rr || 0; if (this.rules) this.take(e, { k: 'first', id: this.rules.gun }); for (const id of K.give || []) this.take(e, { k: 'extra', id });
@@ -84,7 +87,7 @@ export class RunRoom extends Room {
   D(e, id) { return e.W?.[id] || WEAPONS[id]; }
   full(e, id) { return this.D(e, id).mag; }
   mates(a, b) { const s = a?.side; return !!s && s === (b?.side || b?.o?.side); }
-  info(e) { return { ...Room.info(e), side: e.side, bot: e.pal ? 1 : 0, gun: e.gun, up: e.up, z: e.z === 1 ? undefined : e.z, el: e.el || undefined, sm: e.T && e.shMax ? 1 : undefined }; }
+  info(e) { return { ...Room.info(e), side: e.side, bot: e.pal ? 1 : 0, gun: e.gun, up: e.up, z: e.z === 1 ? undefined : e.z, el: e.el || undefined, mods: e.mods, sm: e.T && e.shMax ? 1 : undefined }; }
   extra() { return { salt: this.A.salt, bare: this.A.bare, run: this.state(), fires: this.fires.map(f => [f.id, r1(f.x), r1(f.y), r1(f.r), r1(f.t), f.bad ? 1 : 0]) }; }
   own(e) { return e.up ? { fr: r1(e.fr), rr: e.rr } : null; }
   row(e) { if (!e.T) return super.row(e); e.mark = (e.burnT > 0 ? HOT : 0) | (e.cold > 0 ? COLD : 0) | (e.frozen > 0 ? ICE : 0) | (e.weak > 0 ? WEAK : 0) | (e.brain.sight > 0 || e.beams > 0 ? SIGHT : 0) | (e.open > 0 ? BARE : 0); return e.T.boss ? super.row(e) : [Math.round(e.s.x), Math.round(e.s.y), Math.round(e.s.h * 100) / 100]; }
@@ -95,7 +98,7 @@ export class RunRoom extends Room {
   add(e, side) { super.add(e, side); if (e.side === 'crew') { if (e.conn && e.offers?.length) this.run.show(e); this.tellAll(true); } }
   state() {
     const B = this.ents.filter(e => e.T?.boss), Q = this.queue.length + (this.waves || []).reduce((s, w) => s + w.length, 0); if (B.length) this.bossed = B.map(e => e.id);
-    return { risk: this.run.risk || undefined, day: this.run.day || undefined, cage: this.cage && [this.cage.x, this.cage.y, this.cage.who.mech, this.cage.who.paint, this.cage.who.name], sector: this.run.sector, n: this.run.n, kind: this.type, at: this.run.place(), nx: this.run.place(1), tw: this.twist, st: this.run.over ? 'over' : this.phase, home: this.run.home, left: this.foes.length + Q, sec: this.clock > 0 && this.phase === 'fight' ? Math.ceil(this.clock) : 0, got: this.broken, pads: this.pads?.map(p => [Math.round(p.x), Math.round(p.y), Math.round(p.p * 100)]), cart: this.cart && [Math.round(this.cart.x), Math.round(this.cart.y), Math.round(this.cart.p * 100), this.cart.on], ring: this.ring ? Math.round(this.ring) : undefined, tool: this.tool && [this.tool.k, this.tool.x, this.tool.y, Math.round(this.tool.p * 20) * 5, this.tool.t > 0 ? 1 : 0], ex: this.exits, wait: this.up.filter(e => e.offers.length).map(e => e.name), go: Math.ceil(this.go), boss: (this.type === 'boss' || this.type === 'duel') && this.phase === 'fight' ? { name: this.type === 'duel' ? 'Rival' : BOSSES[this.run.boss].name + (this.run.second ? ' and ' + BOSSES[this.run.second].name : ''), ids: this.bossed || [], k: this.type === 'duel' ? ['rival'] : [...BOSSES[this.run.boss].list, ...(this.run.second ? BOSSES[this.run.second].list : [])], more: this.foes.some(q => q.kind === 'pylon') ? 1 : this.foes.some(q => q.kind === 'wagon') ? 2 : 0 } : 0 };
+    return { risk: this.run.risk || undefined, day: this.run.day || undefined, cage: this.cage && [this.cage.x, this.cage.y, this.cage.who.mech, this.cage.who.paint, this.cage.who.name], sector: this.run.sector, n: this.run.n, kind: this.type, at: this.run.place(), nx: this.run.place(1), tw: this.twist, st: this.run.over ? 'over' : this.phase, home: this.run.home, left: this.foes.length + Q, sec: this.clock > 0 && this.phase === 'fight' ? Math.ceil(this.clock) : 0, got: this.broken, pads: this.pads?.map(p => [Math.round(p.x), Math.round(p.y), Math.round(p.p * 100)]), cart: this.cart && [Math.round(this.cart.x), Math.round(this.cart.y), Math.round(this.cart.p * 100), this.cart.on], ring: this.ring ? Math.round(this.ring) : undefined, tool: this.tool && [this.tool.k, this.tool.x, this.tool.y, Math.round(this.tool.p * 20) * 5, this.tool.t > 0 ? 1 : 0], ex: this.exits, wait: this.up.filter(e => e.offers.length).map(e => e.name), go: Math.ceil(this.go), boss: (this.type === 'boss' || this.type === 'duel') && this.phase === 'fight' ? { name: this.type === 'duel' ? 'Rival' : BOSSES[this.run.boss].name + (this.run.second ? ' and ' + BOSSES[this.run.second].name : ''), ids: this.bossed || [], k: this.type === 'duel' ? ['rival'] : this.run.lineup.map(q => q.k), fit: this.type === 'boss' ? this.run.lineup.map(q => q.mods) : undefined, more: this.foes.some(q => q.kind === 'pylon') ? 1 : this.foes.some(q => q.kind === 'wagon') ? 2 : 0 } : 0 };
   }
   tellAll(now) { if (!now && this.tick % 6) return; const s = JSON.stringify(this.state()); if (s === this.said && !now) return; this.said = s; for (const e of this.crew) e.conn?.raw('{"t":"run","s":' + s + '}'); }
 
@@ -106,7 +109,7 @@ export class RunRoom extends Room {
   }
   worth() { const { sector, n } = this.run, crew = Math.max(1, this.people.length); return budget(sector, n, crew) * (this.run.mate ? 1.35 : 1) * (this.run.day && n + sector > 3 ? 1.25 : 1) * (this.crew.some(e => e.up.x.magnet) ? 1.3 : 1) * (this.run.risk > 7 ? 1.25 : 1); }
   plan() {
-    const { n, sector } = this.run; if (this.type === 'duel') return [[{ k: 'rival' }]]; if (this.type === 'boss') { const b = this.run.second; return [[...BOSSES[this.run.boss].list, ...(b ? BOSSES[b].list : [])].map(k => ({ k, half: !!b }))]; } let c = this.worth(); if (this.type === 'hard') c *= 1.25; if (this.type === 'elite' || this.type === 'free') c *= .7; if (this.twist === 'swarm') c *= 1.7; if (this.twist === 'big') c *= .5;
+    const { n, sector } = this.run; if (this.type === 'duel') return [[{ k: 'rival' }]]; if (this.type === 'boss') return [this.run.lineup]; let c = this.worth(); if (this.type === 'hard') c *= 1.25; if (this.type === 'elite' || this.type === 'free') c *= .7; if (this.twist === 'swarm') c *= 1.7; if (this.twist === 'big') c *= .5;
     const L = mix(this.pack(c)).map(k => ({ k })), waves = Math.min(4, 2 + Math.floor((n + sector - 1) / 3)), out = Array.from({ length: waves }, () => []); L.forEach((q, i) => out[i % waves].push(q));
     if (this.type === 'elite' || this.type === 'free') for (let i = 0, m = 1 + (this.people.length > 2 ? 1 : 0) + (sector > 2 ? 1 : 0); i < m; i++) out[Math.max(0, waves - 1 - i)].push({ k: this.about.length ? any(this.about) : 'gunner', elite: true }); else if (this.run.risk > 1 && n + sector > 3 || sector > 1 && Math.random() < .25 * (sector - 1)) any(out).push({ k: any(this.about), elite: true }); return out;
   }
@@ -179,7 +182,7 @@ export class RunRoom extends Room {
     }
     for (const w of [...this.warns]) if ((w.t -= DT) <= 0) { this.warns.splice(this.warns.indexOf(w), 1); this.strike(w.x, w.y, w.r, w.dmg, w.o, w.w); }
     for (const e of this.crew) if (e.down) { const L = this.up.filter(q => far(q.s, e.s) < HELP), near = L.length > 0, slow = L.every(q => q.pal) ? .55 : 1; e.help = Math.max(0, Math.min(1, e.help + (near ? DT * slow : -DT * .5) / REVIVE)); e.carryBar = Math.round(e.help * 100); if (e.help >= 1) { for (const q of this.up) if (q.book && far(q.s, e.s) < HELP) { q.book.k.help = (q.book.k.help || 0) + 1; q.unsaved = true; } this.stand(e, .4); } } else { if (e.wasS && !(e.shield > 0) && e.up.x.discharge) this.pulse(e, 260, 55 * e.up.x.discharge * plain(e.up), 'wave', 580); e.wasS = e.shield > 0; if ((e.frT -= DT) <= 0) e.fr = 0; if (this.phase === 'fight') this.gadgets(e); }
-    if (this.phase === 'fight') { if (this.tool) this.use(this.tool); for (const q of this.foes) if (q.el && !(q.frozen > 0)) this.style(q); }
+    if (this.phase === 'fight') { if (this.tool) this.use(this.tool); for (const q of this.foes) if (q.mods) fitted(this, q); else if (q.el && !(q.frozen > 0)) this.style(q); }
     this.flames(); this.pits(); this.flow(); if (this.run.room === this) this.tellAll();
   }
   // Whatever stands in the room for you to use

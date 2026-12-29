@@ -1,5 +1,5 @@
 // Every mech and weapon in Z-blaster. +x is forward, y is up, units match the game world.
-import { dress } from './worn.js';
+import { dress, FIT } from './worn.js';
 import * as THREE from 'three';
 import { Build, makeMaterial, mesh } from './kit.js';
 import { PAINTS } from '../../shared/defs.js';
@@ -360,6 +360,11 @@ export class Mech {
   // Bolts on what you have picked in a Salvage Run. Weapons grow a little with every step.
   wear(up) {
     const L = dress(this.id, up), had = this.worn ||= new Map(); for (const [k, m] of had) if (!L.some(q => q[0] === k)) { m.removeFromParent(); had.delete(k); } for (const [k, fn] of L) if (!had.has(k)) { const m = mesh(once('w' + k + this.paint, () => bake(fn, { a: this.D.metal, b: trim(this.paint) })), this.mat); this.torso.add(m); had.set(k, m); } this.up = up; this.grow();
+  }
+  // Bolts a boss fitting to the roof: it looks for the roof from above, so it fits every body
+  fit(list) {
+    this.body.updateMatrixWorld(true); const hull = this.torso.children[0], B = new THREE.Box3().setFromBufferAttribute(hull.geometry.attributes.position), L = B.max.x - B.min.x, D = B.max.z - B.min.z, ray = new THREE.Raycaster(), inv = hull.matrixWorld.clone(), top = (x, z) => { const p = new THREE.Vector3(x, B.max.y + 40, z).applyMatrix4(inv), d = new THREE.Vector3(0, -1, 0).transformDirection(inv); ray.set(p, d); const h = ray.intersectObject(hull, false)[0]; return h ? hull.worldToLocal(h.point).y : B.max.y * .7; };
+    list.forEach((id, i) => { const [both, fn] = FIT[id], m = mesh(once('fit' + id, () => bake(fn, { a: this.D.metal, b: trim(this.paint) })), this.mat), x = B.min.x + L * (i ? .62 : .3), k = Math.max(1, Math.min(1.7, D / 46)); for (const s of both ? [1, -1] : [0]) { const q = s < 0 ? m.clone() : m, z = (B.min.z + B.max.z) / 2 + s * D * .27; q.position.set(x, top(x, z) - 1.5, z); q.scale.set(k, k, s < 0 ? -k : k); this.torso.add(q); } });
   }
   grow() { const w = this.up?.w?.[this.weapon], D = this.D, k = D.ws * (w ? 1 + Math.min(9, w[0] + w[1] + w[2]) * .028 + (this.up.x?.['top_' + this.weapon] || this.up.x?.['alt_' + this.weapon] ? .14 : 0) : 1); for (const g of this.guns) g.scale.set(k, k, k * (g.position.z < 0 ? -1 : 1)); }
   arm(id) { if (id === this.weapon) return; this.weapon = id; if (!this.D.mounts.length || id === 'none') return; for (const g of this.guns) g.removeFromParent(); const W = partGeo(WEAPONS, id, this.paint), D = this.D; this.guns = D.mounts.map(([x, y, z]) => { const g = mesh(W, this.mat); g.position.set(x, y, z); g.scale.set(D.ws, D.ws, D.ws * (z < 0 ? -1 : 1)); g.userData.x = x; this.torso.add(g); return g; }); if (this.up) this.grow(); }

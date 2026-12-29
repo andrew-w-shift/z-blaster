@@ -1,6 +1,6 @@
 // What a player keeps from one Salvage Run to the next: the logbook, goals, things to start with and danger levels.
 import { WEAPONS } from './defs.js';
-import { ROUTES, EXTRA, GOLD, PACT, DUO, APEX, MORE, WILD, BOSSES, PLACES, FIRST, SECTORS, CRATES } from './run.js';
+import { ROUTES, EXTRA, GOLD, PACT, DUO, APEX, MORE, MODS, WILD, BOSSES, PLACES, FIRST, SECTORS, CRATES } from './run.js';
 
 /* ---------- danger levels ---------- */
 // Beating the boss of the last sector opens the next level. Each level adds its rule to those before it.
@@ -25,7 +25,7 @@ export const DAILY = ['swarm', 'fast', 'rain', 'bombs', 'big', 'dark', 'split', 
 export const today = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
 export function dayOf(key) {
   let n = 2166136261; for (const c of key) n = Math.imul(n ^ c.charCodeAt(0), 16777619); const rnd = () => { n = n + 0x6d2b79f5 | 0; let t = Math.imul(n ^ n >>> 15, 1 | n); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }, one = L => L[Math.floor(rnd() * L.length)];
-  const gun = one(FIRST), gift = one(Object.keys(GIFTS)), twist = one(DAILY), place = one(Object.keys(PLACES)), L = Object.keys(BOSSES).filter(id => !BOSSES[id].last), bosses = []; while (L.length) bosses.push(L.splice(Math.floor(rnd() * L.length), 1)[0]); return { gun, gift, twist, place, bosses };
+  const gun = one(FIRST), gift = one(Object.keys(GIFTS)), twist = one(DAILY), place = one(Object.keys(PLACES)), L = Object.keys(BOSSES).filter(id => !BOSSES[id].last), bosses = []; while (L.length) bosses.push(L.splice(Math.floor(rnd() * L.length), 1)[0]); const M = Object.keys(MODS), mods = []; while (M.length) mods.push(M.splice(Math.floor(rnd() * M.length), 1)[0]); return { gun, gift, twist, place, bosses, mods };
 }
 
 /* ---------- goals ---------- */

@@ -1,7 +1,7 @@
 // The enemies of a Salvage Run: how they are made and how they think. R is the room they are in.
 import { DT, W, H, PAINTS } from '../public/shared/defs.js';
 import { GATES, cast, pushOut, newState, wrap, turnTo, UP, DOWN, LEFT, RIGHT, AIM } from '../public/shared/sim.js';
-import { WILD, ELITE, ARMS, NAMES, tough, mean } from '../public/shared/run.js';
+import { WILD, ELITE, MODS, ARMS, NAMES, tough, mean } from '../public/shared/run.js';
 import { route } from './bots.js';
 
 export const r1 = v => Math.round(v * 10) / 10, r3 = v => Math.round(v * 1000) / 1000, rand = (a, b) => a + Math.random() * (b - a), any = a => a[Math.floor(Math.random() * a.length)], far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -9,12 +9,12 @@ let wid = 1e6; // enemies count from here, so their numbers never meet those of 
 
 // What can be special about an elite. The name says what to expect.
 const KINDS = { Armored: { sh: .6 }, Quick: { speed: 1.45, hp: .8 }, Volatile: { bang: true }, Splitting: { split: 2 }, Burning: { fire: true }, Shocking: { volt: true }, Leading: { calls: true }, Regenerating: { heals: true } };
-export function makeWild(kind, sector, room, crew, { elite = false, twist = '', risk = 0, half = false, more = 1 } = {}) { // risk: the danger level
+export function makeWild(kind, sector, room, crew, { elite = false, twist = '', risk = 0, half = false, more = 1, mods = [] } = {}) { // risk: the danger level
   const T = WILD[kind], id = wid++, big = elite || twist === 'big' && !T.boss && !T.part && kind !== 'courier', style = elite ? any(Object.keys(KINDS).filter(k => k !== 'Splitting' || kind !== 'carrier')) : '', K = KINDS[style] || {}, S = big ? ELITE : twist === 'swarm' && !T.boss ? .88 : 1, k = tough(sector, room), r = Math.round(T.r * (big ? 1.25 : 1));
-  const hp = Math.max(1, Math.round(T.hp * k * (T.boss || T.part ? [1, 1, 1.9, 2.8, 3.7][crew] / 1.5 : 1) * (elite ? 5 * (K.hp || 1) * (1 + .3 * (crew - 1)) : twist === 'big' ? 3 : twist === 'swarm' ? .55 : 1) * (risk > 0 ? 1.2 : 1) * (risk > 5 && T.boss ? 1.4 : 1) * (half ? .62 : 1) * more));
-  const sh = Math.round((T.shield ? T.shield * k * (elite ? 3 : 1) : 0) + (K.sh || 0) * hp + (twist === 'shields' && !T.boss && !T.shield ? 26 * k : 0)), speed = T.speed * rand(.92, 1.08) * (K.speed || 1) * (twist === 'fast' || twist === 'turbo' ? 1.35 : 1) * (sector > 3 ? 1.12 : 1) * (risk > 2 && !T.boss ? 1.1 : 1);
+  const hp = Math.max(1, Math.round(T.hp * k * (T.boss || T.part ? [1, 1, 1.9, 2.8, 3.7][crew] / 1.5 : 1) * (elite ? 5 * (K.hp || 1) * (1 + .3 * (crew - 1)) : twist === 'big' ? 3 : twist === 'swarm' ? .55 : 1) * (risk > 0 ? 1.2 : 1) * (risk > 5 && T.boss ? 1.4 : 1) * (half ? .62 : 1) * (mods.includes('armor') ? 1.33 : 1) * more));
+  const sh = Math.round((T.shield ? T.shield * k * (elite ? 3 : 1) : 0) + (K.sh || 0) * hp + (twist === 'shields' && !T.boss && !T.shield ? 26 * k : 0)), speed = T.speed * rand(.92, 1.08) * (K.speed || 1) * (twist === 'fast' || twist === 'turbo' ? 1.35 : 1) * (sector > 3 ? 1.12 : 1) * (mods.includes('motor') ? 1.33 : 1) * (risk > 2 && !T.boss ? 1.1 : 1);
   const rival = kind === 'rival', guns = rival ? Object.keys(ARMS).sort(() => Math.random() - .5).slice(0, 2) : null;
-  return { id, side: 'wild', kind, T, guns, gun: guns?.[0], el: elite ? 1 : 0, z: S, K, name: rival ? any(NAMES) : (style ? style + ' ' : '') + T.name.toLowerCase().replace(/^./, c => style ? c : c.toUpperCase()), tag: '', mech: kind, div: 0, rating: 0, paint: rival ? any(PAINTS.filter(p => !p.goal)).id : 'steel', M: { r }, st: { speed, turn: T.turn * (big ? .8 : 1), r, id }, base: speed, s: newState(), hp, max: hp, sh, shMax: sh, hit: T.dmg * mean(sector, room) * (elite ? 1.35 : big ? 1.2 : 1) * (risk > 3 ? 1.25 : 1), slot: ['none'], w: 'none', arms: {}, mag: {}, inq: [], hist: [], by: new Map(), took: 0, dead: 0, prot: 0, shield: 0, bt: 0, hurtT: 0, carry: 0, spcd: 0, charge: 0, btn: 0, aim: 0, brain: { t: Math.floor(rand(0, 12)), cd: rand(.5, 1.8), side: Math.random() < .5 ? 1 : -1 } };
+  return { id, side: 'wild', mods: mods.length ? mods : undefined, kind, T, guns, gun: guns?.[0], el: elite ? 1 : 0, z: S, K, name: rival ? any(NAMES) : (style ? style + ' ' : '') + T.name.toLowerCase().replace(/^./, c => style ? c : c.toUpperCase()), tag: '', mech: kind, div: 0, rating: 0, paint: rival ? any(PAINTS.filter(p => !p.goal)).id : 'steel', M: { r }, st: { speed, turn: T.turn * (big ? .8 : 1), r, id }, base: speed, s: newState(), hp, max: hp, sh, shMax: sh, hit: T.dmg * mean(sector, room) * (elite ? 1.35 : big ? 1.2 : 1) * (risk > 3 ? 1.25 : 1), slot: ['none'], w: 'none', arms: {}, mag: {}, inq: [], hist: [], by: new Map(), took: 0, dead: 0, prot: 0, shield: 0, bt: 0, hurtT: 0, carry: 0, spcd: 0, charge: 0, btn: 0, aim: 0, brain: { t: Math.floor(rand(0, 12)), cd: rand(.5, 1.8), side: Math.random() < .5 ? 1 : -1 } };
 }
 
 // Is a mech at x, y moving into the outer wall of the arena?
@@ -201,6 +201,20 @@ const MIND = {
   }
 };
 function rage(o) { const { R, e } = o; if (e.mad) return true; if (R.foes.some(q => q !== e && q.T.boss)) return false; e.mad = true; e.base *= 1.3; e.hp = Math.min(e.max, e.hp + e.max * .15); R.ev.push(['mad', e.id]); return true; }
+// What a boss is fitted with works on its own, whatever the boss is doing.
+export function fitted(R, e) {
+  const s = e.s, f = e.brain.foe; if (e.stun > 0 || e.frozen > 0 || e.prot > 0 || !f || f.dead) return; const hid = e.kind === 'digger' && e.shield > 0, T = e.modT ||= {}, crew = R.crew.length;
+  for (const k of e.mods) {
+    T[k] = (T[k] ?? Math.min(3, MODS[k].every)) - DT; if (T[k] > 0) continue; T[k] = MODS[k].every; if (hid) continue;
+    if (k === 'mortars') { const p = lead(f, .8), a = rand(0, 6.28); R.ev.push(['rain', e.id]); for (let i = 0; i < 3 + (crew > 2 ? 1 : 0); i++) R.unsafe(Math.max(30, Math.min(W - 30, p.x + Math.cos(a + i * 2.1) * 74)), Math.max(30, Math.min(H - 30, p.y + Math.sin(a + i * 2.1) * 74)), 60, r1(1.25 + i * .16), e, e.hit * .8, 'shell'); }
+    if (k === 'oil' && far(T.at || { x: -99, y: 0 }, s) > 38) { T.at = { x: s.x, y: s.y }; R.patch(s.x, s.y, 40, e.hit * .8, null, 4.2); }
+    if (k === 'mines') R.unsafe(s.x, s.y, 78, 1.9, e, e.hit, 'bomb');
+    if (k === 'wasps') for (let i = R.foes.filter(q => q.kind === 'wasp').length; i < 1 + crew; i++) R.hatch('wasp', s.x + rand(-50, 50), s.y + rand(-50, 50));
+    if (k === 'volt') { const a = Math.atan2(f.s.y - s.y, f.s.x - s.x), c = Math.cos(a), n = Math.sin(a); R.ev.push(['ready', e.id]); for (let j = 1; j < 9; j++) { const x = s.x + c * (e.st.r + j * 74), y = s.y + n * (e.st.r + j * 74); if (x > 10 && x < W - 10 && y > 10 && y < H - 10) R.unsafe(x, y, 45, r1(.8 + j * .1), e, e.hit, 'volt'); } }
+    if (k === 'spikes') R.scatter(e, 'spike', s.x, s.y, 12, { a0: rand(0, 6), dmg: e.hit * .65 });
+    if (k === 'nest') { const n = Math.floor((1 - e.hp / e.max) * 5); if (n > (T.n || 0)) { T.n = n; for (let i = 0, m = 3 + crew; i < m; i++) R.hatch('crawler', s.x + Math.cos(i / m * 6.283) * (e.st.r + 24), s.y + Math.sin(i / m * 6.283) * (e.st.r + 24)); R.ev.push(['hatch', r1(s.x), r1(s.y)]); } }
+  }
+}
 function volley(o, n, gap, range) {
   const { R, e, B, d, face } = o, off = Math.abs(wrap(face - e.s.h)); if (B.burst > 0) { if ((B.next -= DT) <= 0) { B.next = gap; B.burst--; R.shell(e, 'shell', e.s.h + rand(-.05, .05), e.hit); } } else if (B.see && d < range && off < .22 && B.cd <= 0) { B.cd = rand(2, 3); B.burst = n + (e.el ? 3 : 0); B.next = .5; R.ev.push(['ready', e.id]); }
 }

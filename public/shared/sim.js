@@ -19,11 +19,23 @@ const T = 13; // half thickness of a wall
 export const kindOf = (div, x, y) => { const c = [[0, 0], [2, 0], [2, 2], [0, 2]][(div * 3 + 1) % 4], e = [[1, 0], [2, 1], [1, 2], [0, 1]][div % 4], is = q => q[0] === x && q[1] === y; return (x === 1 && y === 1) || is(c) ? 'rich' : x !== 1 && y !== 1 || is(e) ? 'quiet' : 'normal'; };
 // salt: a room of a Salvage Run, laid out from that number. bare: without walls, for a boss
 export function makeArena(div, gx, gy, salt = 0, bare = false) {
-  if (salt) for (let n = 0; ; n++) { const a = tryArena(rng(salt * 7 + n * 7919), 'none'); if (a) { if (bare) a.obs = a.obs.filter(o => o.k !== 'wall'); return Object.assign(a, { seed: salt, salt, bare, kind: 'none', gates: [true, true, true, true], floor: DRY[salt % DRY.length] }); } }
+  if (salt) for (let n = 0; ; n++) { const a = tryArena(rng(salt * 7 + n * 7919), 'none', LAYOUTS[(salt * 31 >> 3) % LAYOUTS.length]); if (a) { if (bare) a.obs = a.obs.filter(o => o.k === 'tanks' || o.k === 'barrels'); return Object.assign(a, { seed: salt, salt, bare, kind: 'none', gates: [true, true, true, true], floor: DRY[salt % DRY.length] }); } }
   const seed = div * 977 + gx * 131 + gy * 31 + 5, kind = kindOf(div, gx, gy);
   for (let n = 0; ; n++) { const a = tryArena(rng(seed + n * 7919), kind); if (a) return Object.assign(a, { seed, kind, gates: [gy > 0, gx < GRID - 1, gy < GRID - 1, gx > 0], floor: FLOORS[(gx + gy * 3 + div * 2) % FLOORS.length] }); }
 }
-function tryArena(R, kind) {
+// How the rooms of a Salvage Run are laid out. Everything is there twice, the second time turned by half a circle.
+export const LAYOUTS = ['mixed', 'mixed', 'pillars', 'lanes', 'court', 'depot', 'zigzag', 'yard', 'cross', 'open'];
+const LAY = {
+  pillars(put, j) { for (const [x, y] of [[.22, .27], [.4, .27], [.61, .27], [.79, .27], [.26, .5]]) put(W * x + j(18), H * y + j(18), 22, 22, 'pillar'); },
+  lanes(put, j, R) { const y = H * .32 + j(20), a = 120 + R() * 30; put(W * .3, y, a, T, 'wall'); put(W * .7, y, a, T, 'wall'); if (R() < .5) put(W * .14, H * .5 - 12, 22, 22, 'pillar'); },
+  court(put, j, R) { const x = 205 + R() * 40, y = 155 + R() * 15, a = 58, b = 34; put(W / 2 - x + a, H / 2 - y, a, T, 'wall', 1); put(W / 2 - x + T, H / 2 - y + b + T, T, b, 'wall', 1); put(W / 2 + x - a, H / 2 - y, a, T, 'wall', 2); put(W / 2 + x - T, H / 2 - y + b + T, T, b, 'wall', 2); },
+  depot(put, j) { put(W * .26 + j(30), H * .3 + j(16), 62, 30, 'stack'); for (const [x, y] of [[.44, .22], [.64, .26], [.83, .3], [.13, .3]]) put(W * x + j(24), H * y + j(20), 25, 25, 'barrels'); },
+  zigzag(put, j) { put(W * .23 + j(16), H * .32, T, 100, 'wall'); put(W * .37 + j(10), H * .69, T, 100, 'wall'); },
+  yard(put, j) { put(W * .25 + j(24), H * .25 + j(14), 62, 30, 'stack'); put(W * .73 + j(24), H * .27 + j(14), 62, 30, 'stack'); put(W * .3 + j(20), H * .53, 30, 62, 'stack'); },
+  cross(put, j, R) { const a = 60 + R() * 14; put(W / 2 - 145 - a, H / 2, a, T, 'wall'); put(W / 2, H * .29, T, 36, 'wall'); put(W * .25 + j(24), H * .25 + j(14), 22, 22, 'pillar'); put(W * .75 + j(24), H * .25 + j(14), 22, 22, 'pillar'); },
+  open(put, j) { put(W * .24 + j(50), H * .28 + j(30), 25, 25, 'barrels'); }
+};
+function tryArena(R, kind, lay = 'mixed') {
   const obs = []; let group = 0; const pick = a => a[Math.floor(R() * a.length)];
   const put = (x, y, w, h, k, g) => { obs.push({ x, y, w, h, k, g }, { x: W - x, y: H - y, w, h, k, g: g + 100 }); };
   const shape = (x, y) => {
@@ -35,14 +47,14 @@ function tryArena(R, kind) {
       case 'J': put(x, y, T, b + 25, 'wall', g); break;
     }
   };
-  shape(W * (.2 + R() * .1), H * (.24 + R() * .1)); shape(W * (.72 + R() * .08), H * (.24 + R() * .1));
+  if (lay === 'mixed') { shape(W * (.2 + R() * .1), H * (.24 + R() * .1)); shape(W * (.72 + R() * .08), H * (.24 + R() * .1)); } else { group = 10; LAY[lay]((x, y, w, h, k, g) => put(Math.round(x), Math.round(y), Math.round(w), h, k, g ?? group++), n => (R() - .5) * n, R); }
   if (R() < .55) put(W * (.34 + R() * .04), 34, 52, 16, 'tanks', group++); else put(34, H * (.24 + R() * .06), 16, 46, 'tanks', group++);
-  for (let i = 0; i < 2; i++) put(W * (.1 + R() * .8), H * (.12 + R() * .36), 25, 25, 'barrels', group++);
+  for (let i = 0; i < (lay === 'depot' || lay === 'pillars' ? 0 : lay === 'mixed' || lay === 'open' ? 2 : 1); i++) put(W * (.1 + R() * .8), H * (.12 + R() * .36), 25, 25, 'barrels', group++);
   const mid = kind === 'none' ? 'open' : pick(kind === 'rich' ? ['turret', 'open'] : kind === 'quiet' ? ['zone', 'open', 'open'] : ['turret', 'zone', 'open']); if (mid === 'turret') obs.push({ x: W / 2, y: H / 2, w: 34, h: 34, k: 'block', g: 99 });
   const gap = (a, b) => Math.max(Math.abs(a.x - b.x) - a.w - b.w, Math.abs(a.y - b.y) - a.h - b.h);
   for (const a of obs) {
     for (const g of GATES) if (gap(a, { x: g.x, y: g.y, w: 70, h: 70 }) < 0) return null;
-    if (a.k !== 'block' && gap(a, { x: W / 2, y: H / 2, w: 120, h: 95 }) < 0) return null;
+    if (a.k !== 'block' && !(lay === 'cross' && a.k === 'wall') && gap(a, { x: W / 2, y: H / 2, w: 120, h: 95 }) < 0) return null;
     for (const b of obs) if (a.g !== b.g && gap(a, b) < 62) return null;
     if (a.k !== 'tanks') for (const e of [a.x - a.w, W - a.x - a.w, a.y - a.h, H - a.y - a.h]) if (e < 62) return null;
   }
