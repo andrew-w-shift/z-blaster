@@ -125,6 +125,11 @@ export const EXTRA = {
   frenzy: { name: 'Frenzy', max: 2, text: 'Every enemy you destroy makes you fire faster for a few seconds.' }, rage: { name: 'Last stand', max: 2, text: 'You do 50% more damage while your health is below half.' },
   wave: { name: 'Overload', max: 2, text: 'When your shield breaks, a shockwave throws everyone back.' }, spare: { name: 'Spare mech', max: 2, rare: 1, text: 'The next time you are destroyed, you get straight back up.' },
   supply: { name: 'Supplies', max: 2, text: ['Every 24 enemies you destroy give you one more special.', 'Every 12 enemies are enough.'] },
+  thorn: { name: 'Spikes', max: 3, text: 'Enemies that bite or run into you are hurt badly.' }, first: { name: 'First strike', max: 2, text: 'You do 60% more damage to enemies that are not hurt yet.' },
+  exec: { name: 'Finisher', max: 3, text: ['Your hits destroy anything below 8% health at once, except bosses.', 'Below 14% health.', 'Below 20% health.'] }, far: { name: 'Long shot', max: 3, text: 'Up to 20% more damage to enemies that are far away.' },
+  close: { name: 'Point blank', max: 3, text: '25% more damage to enemies right next to you.' }, braced: { name: 'Braced', max: 2, text: 'You do 30% more damage while you stand still.' },
+  mortar: { name: 'Shoulder mortar', max: 4, rare: 1, text: 'Drops one more grenade into the thickest crowd every three seconds.' }, static: { name: 'Static', max: 3, text: 'Walking charges you up. Every few steps, lightning strikes the enemies nearest to you.' },
+  streak: { name: 'Streak', max: 2, text: 'Every enemy you destroy adds 1% damage until the room is over, up to 30%.' }, scav: { name: 'Scavenger', max: 2, text: 'Enemies drop repair kits more than twice as often.' },
   trail: { name: 'Afterburner', mech: 'scout', max: 1, text: 'You leave a trail of fire while Speed Boost is on.' }, bull: { name: 'Battering ram', mech: 'scout', max: 2, text: ['You run enemies over while Speed Boost is on.', 'You hit them twice as hard.'] },
   salvo: { name: 'Salvo', mech: 'hunter', max: 2, text: ['Homing Missile fires three missiles.', 'It fires six.'] }, warhead: { name: 'Big warhead', mech: 'hunter', max: 1, text: 'Your Homing Missile hits twice as hard, and its explosion is twice as big.' },
   mirror: { name: 'Mirror', mech: 'tank', max: 1, text: 'Full Shield throws everything that hits it back at whoever fired it.' }, discharge: { name: 'Discharge', mech: 'tank', max: 2, text: ['When Full Shield ends, it throws everyone back and hurts them.', 'The shockwave is twice as strong.'] }
@@ -134,6 +139,8 @@ export const GOLD = {
   wildfire: { name: 'Wildfire', needs: ['burn', 'bang'], text: 'Fire spreads from every burning enemy to those next to it.' }, shatter: { name: 'Shatter', needs: ['cold', 'crit'], text: 'Slowed enemies freeze solid after a few hits, and hits on frozen enemies always do triple damage.' },
   storm: { name: 'Storm front', needs: ['zap', 'shield'], text: 'Every second, lightning strikes the six enemies nearest to you.' }, airforce: { name: 'Air force', needs: ['drone', 'rack'], text: 'Your drones launch missiles too.' },
   grinder: { name: 'Grinder', needs: ['blades', 'power'], text: 'Your circling blades are twice as big and cut three times as hard.' }, limits: { name: 'No limits', needs: ['frenzy', 'rate'], text: 'Frenzy lasts twice as long and has no upper limit.' },
+  porcupine: { name: 'Porcupine', needs: ['thorn', 'armor'], text: 'Every time you are hit, spikes fly out in all directions.' }, battery: { name: 'Battery', needs: ['mortar', 'rack'], text: 'Your mortar also drops a grenade on five other enemies.' },
+  dynamo: { name: 'Dynamo', needs: ['static', 'speed'], text: 'Static strikes ten enemies, much harder, and stuns them.' }, rampage: { name: 'Rampage', needs: ['streak', 'power'], text: 'Streak has no upper limit, and half of it stays when you enter the next room.' },
   boomers: { name: 'Everything explodes', needs: ['twin', 'wide'], text: 'One in six of your hits sets off an explosion.' }, juggernaut: { name: 'Juggernaut', needs: ['armor', 'leech'], text: 'You do 1% more damage for every 3 health you have.' }
 };
 
@@ -239,6 +246,12 @@ export const WILD = {
   sniper: { name: 'Sniper', hp: 46, speed: 72, turn: 2.6, r: 20, dmg: 16, cost: 4, from: 10, most: 3 },
   burner: { name: 'Burner', hp: 80, speed: 62, turn: 2.2, r: 23, dmg: 9, cost: 4, from: 6, most: 2 },
   wasp: { name: 'Wasp', hp: 22, speed: 128, turn: 6, r: 15, dmg: 4, cost: 1.8, from: 5, most: 6, fly: true },
+  roller: { name: 'Roller', hp: 72, speed: 235, turn: 0, r: 22, dmg: 9, cost: 3, from: 4, most: 3 },
+  layer: { name: 'Mine layer', hp: 64, speed: 112, turn: 4, r: 20, dmg: 12, cost: 3.5, from: 8, most: 2 },
+  booster: { name: 'Booster', hp: 62, speed: 84, turn: 3, r: 20, dmg: 0, cost: 4, from: 11, most: 2 },
+  flak: { name: 'Flak gun', hp: 84, speed: 56, turn: 2, r: 24, dmg: 6, cost: 4.5, from: 12, most: 2 },
+  digger: { name: 'Digger', hp: 1900, speed: 70, turn: 1.4, r: 46, dmg: 16, boss: true }, magnet: { name: 'Magnet', hp: 2100, speed: 42, turn: 1, r: 50, dmg: 12, boss: true },
+  foreman: { name: 'Foreman', hp: 3300, speed: 62, turn: 1.1, r: 56, dmg: 13, boss: true },
   rival: { name: 'Rival', hp: 1050, speed: 128, turn: 5, r: 26, dmg: 7, boss: true },
   courier: { name: 'Courier', hp: 95, speed: 178, turn: 6, r: 20, dmg: 0 },
   crusher: { name: 'Crusher', hp: 2300, speed: 78, turn: 1.1, r: 54, dmg: 24, boss: true },
@@ -248,7 +261,7 @@ export const WILD = {
   engine: { name: 'Freight Train', hp: 1500, speed: 150, turn: 0, r: 40, dmg: 18, boss: true }, wagon: { name: 'Wagon', hp: 330, speed: 0, turn: 0, r: 31, dmg: 7, part: true },
   hammer: { name: 'Hammer', hp: 1250, speed: 92, turn: 1.6, r: 40, dmg: 20, boss: true }, needle: { name: 'Needle', hp: 950, speed: 84, turn: 2, r: 32, dmg: 14, boss: true }
 };
-export const BOSSES = { crusher: { name: 'Crusher', list: ['crusher'] }, hive: { name: 'Hive', list: ['hive'] }, tower: { name: 'Lighthouse', list: ['tower'] }, twins: { name: 'Hammer and Needle', list: ['hammer', 'needle'] }, furnace: { name: 'Furnace', list: ['furnace'] }, train: { name: 'Freight Train', list: ['engine'] } };
+export const BOSSES = { crusher: { name: 'Crusher', list: ['crusher'] }, hive: { name: 'Hive', list: ['hive'] }, tower: { name: 'Lighthouse', list: ['tower'] }, twins: { name: 'Hammer and Needle', list: ['hammer', 'needle'] }, furnace: { name: 'Furnace', list: ['furnace'] }, train: { name: 'Freight Train', list: ['engine'] }, digger: { name: 'Digger', list: ['digger'] }, magnet: { name: 'Magnet', list: ['magnet'] }, foreman: { name: 'Foreman', list: ['foreman'], last: true } }; // last: waits at the end of every third sector
 // The sectors. Each has its own floor and its own danger, which hurts enemies as well as you.
 export const PLACES = {
   foundry: { name: 'Foundry', floor: 'grate', every: 4.6, text: 'Fire shoots out of the vents. It burns enemies too' }, cold: { name: 'Cold store', floor: 'ice', every: 4.4, text: 'Ice falls from the roof. Enemies it hits are frozen' },
@@ -264,13 +277,13 @@ export const budget = (sector, room, crew) => (8 + 9 * room + 34 * (sector - 1))
 /* ---------- gates ---------- */
 export const DOORS = {
   start: { name: 'Start' }, fight: { name: 'Fight', text: '2 upgrades', picks: ['', ''] }, hard: { name: 'Hard fight', text: '3 upgrades', picks: ['', '', ''] }, elite: { name: 'Elite', text: '1 strong upgrade, 1 normal', picks: ['gold', ''] },
-  duel: { name: 'Rival', text: 'Another mech: 2 strong upgrades, 1 normal', picks: ['gold', 'gold', ''] }, hold: { name: 'Hold out', text: 'Last 40 seconds: 3 upgrades', picks: ['', '', ''] }, repair: { name: 'Repair bay', text: 'Repairs you fully', picks: [] }, shop: { name: 'Workshop', text: 'Trade in a weapon', picks: ['swap'] },
+  duel: { name: 'Rival', text: 'Another mech: 2 strong upgrades, 1 normal', picks: ['gold', 'gold', ''] }, pads: { name: 'Switches', text: 'Turn on all four: 3 upgrades', picks: ['', '', ''] }, hunt: { name: 'Hunt', text: 'Catch couriers against the clock: up to 3 upgrades', picks: [] }, hold: { name: 'Hold out', text: 'Last 40 seconds: 3 upgrades', picks: ['', '', ''] }, repair: { name: 'Repair bay', text: 'Repairs you fully', picks: [] }, shop: { name: 'Workshop', text: 'Trade in a weapon', picks: ['swap'] },
   pact: { name: 'Bargain', text: 'Something strong, at a price', picks: ['pact'] }, vault: { name: 'Storage', text: 'Break crates against the clock: up to 3 upgrades', picks: [] },
   boss: { name: 'Boss', text: '4 upgrades, 1 of them strong', picks: ['gold', '', '', ''] }, on: { name: 'Next sector', text: 'Everything gets tougher' }, home: { name: 'Go home', text: 'Keep everything' }
 };
 // What makes a hard fight hard.
 export const TWISTS = { swarm: 'Twice as many, but weaker', fast: 'Fast enemies', shields: 'Everyone has a shield', bombs: 'Enemies explode when destroyed', rain: 'Shells fall from above', big: 'Fewer, but much bigger', dark: 'The lights are out', split: 'The big ones break up into crawlers' };
-export const HOLD = 40, VAULT = 22, CRATES = 12; // seconds you have to hold out, seconds in the storage room, and crates in it
+export const HUNT = 24, PREY = 6, HOLD = 40, VAULT = 22, CRATES = 12; // seconds you have to hold out, seconds in the storage room, and crates in it
 // Only bosses pay, and not much: worth so many destroyed mechs in your own division. After the last sector you play on for the record.
 export const PAY = [0, 1.2, 1.6, 2.4], payOf = sector => PAY[sector] || 0;
 export const better = (a, b) => !a || b && (b[0] - a[0] || b[1] - a[1] || b[2] - a[2]) > 0 ? b : a; // best run: [sector, room, enemies destroyed]

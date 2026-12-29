@@ -87,6 +87,17 @@ const MIND = {
     if (B.life <= 0 && !B.out) { B.out = true; B.to = null; return step(o); } if (--B.w2 > 0) { [o.mx, o.my] = B.dir; } else { B.w2 = 8; const g = route(R.A, s.x, s.y, B.to.x, B.to.y), n = Math.hypot(g[0] - s.x, g[1] - s.y) || 1; B.dir = [o.mx, o.my] = [(g[0] - s.x) / n, (g[1] - s.y) / n]; } o.face = Math.atan2(o.my, o.mx); return step(o);
   },
 
+  // Rolls in a straight line and bounces off everything. Now and then it stops and aims.
+  roller(o) {
+    const { R, e, B, s, face } = o; e.btn = 0; B.go2 ??= rand(3, 5); if (B.dir2 === undefined) B.dir2 = Math.atan2(H / 2 - s.y, W / 2 - s.x) + rand(-.6, .6); e.fix = { x: s.x, y: s.y }; if (B.rest > 0) { B.rest -= DT; B.dir2 = face; s.h = turnTo(s.h, face, 5 * DT); if (B.rest < .55 && !B.said) { B.said = true; R.ev.push(['ready', e.id]); } return true; }
+    if ((B.go2 -= DT) <= 0) { B.go2 = rand(3.4, 5); B.rest = 1.7; B.said = false; return true; } const v = e.st.speed * DT, bad = a => { const c = Math.cos(a), n = Math.sin(a); return edge(s.x, s.y, e.st.r + 4, c, n) || cast(R.A, s.x, s.y, s.x + c * (v + 14), s.y + n * (v + 14), e.st.r * .8); };
+    if (bad(B.dir2)) { B.dir2 = wrap([Math.PI - B.dir2, -B.dir2, B.dir2 + Math.PI].find(a => !bad(a)) ?? B.dir2 + Math.PI) + rand(-.08, .08); R.ev.push(['tock', r1(s.x), r1(s.y)]); } s.h = B.dir2; const p = { x: Math.max(e.st.r, Math.min(W - e.st.r, s.x + Math.cos(B.dir2) * v)), y: Math.max(e.st.r, Math.min(H - e.st.r, s.y + Math.sin(B.dir2) * v)) }; pushOut(R.A, p, e.st.r * .7); e.fix = p;
+    for (const q of R.up) if (far(q.s, s) < e.st.r + q.st.r + 5 && R.tick - (q.ran || -99) > 30) { q.ran = R.tick; R.hurt(q, e.hit, e, 'charge'); const a = Math.atan2(q.s.y - s.y, q.s.x - s.x); q.fling = { x: Math.cos(a) * 360, y: Math.sin(a) * 360, t: .22, hits: new Set() }; } return true;
+  },
+  layer(o) { const { R, e, B, s } = o; if (B.cd <= 0) { B.cd = 1.5; R.unsafe(s.x, s.y, 74, 2, e, e.hit, 'bomb'); } orbit(o, 44, 78, 1.4); return step(o); },
+  booster(o) { const { R, e, B, s, d } = o; if ((B.beat = (B.beat || 0) - DT) <= 0) { B.beat = .25; for (const q of R.foes) if (q !== e && !q.T.boss && far(q.s, s) < 210) q.haste = .5; } orbit(o, 250, 390, .6); if (d < 180) { o.mx = -o.dx; o.my = -o.dy; } return step(o); },
+  // Its shell bursts where it lands.
+  flak(o) { const { R, e, B, f } = o; if (B.cd <= 0) { B.cd = rand(2.8, 3.8); const p = lead(f, .6), x = Math.max(30, Math.min(W - 30, p.x + rand(-30, 30))), y = Math.max(30, Math.min(H - 30, p.y + rand(-30, 30))); R.ev.push(['rain', e.id]); R.unsafe(x, y, 44, 1.1, e, e.hit * 1.3, 'shell'); R.later(1.12, () => { if (!e.dead) R.scatter(e, 'spike', x, y, e.el ? 14 : 9, { dmg: e.hit }); }); } orbit(o, 300, 500, .4); return step(o); },
   // Another mech. It has two weapons, changes between them and jumps out of the way of your shots.
   rival(o) {
     const { R, e, B, s, d, f, face } = o, wild = e.hp < e.max * .5; B.dc = (B.dc || 0) - DT; if ((B.swap = (B.swap ?? 6) - DT) <= 0 && !(B.n > 0) && !(B.sight > 0)) { B.swap = wild ? 3.6 : 5.5; e.gun = e.guns[e.gun === e.guns[0] ? 1 : 0]; B.cd = Math.max(B.cd, .5); R.ev.push(['gear', e.id, e.gun]); }
@@ -121,6 +132,34 @@ const MIND = {
     const { R, e, B, s, face } = o, wild = e.hp < e.max * .5; e.btn = 0; if (!B.on) { B.on = 1; B.dir = 1; B.turn = 7; B.warm = 2; B.next = 5; }
     const live = R.foes.some(q => q.kind === 'pylon'); if (live) { e.shield = 1; e.beams = B.warm > 0 ? 0 : wild ? 3 : 2; if (B.warm > 0) { B.warm -= DT; return true; } if ((B.turn -= DT) <= 0) { B.dir = -B.dir; B.turn = rand(6, 9); B.warm = .9; R.ev.push(['ready', e.id]); return true; } s.h = wrap(s.h + B.dir * (wild ? .5 : .4) * DT); beams(R, e, e.beams); if ((B.next -= DT) <= 0) { B.next = wild ? 7 : 9; if (R.foes.length < 16) R.wave(R.pack(4 + R.crew.length * 2 + R.run.sector * 2)); } B.down = 9; return true; }
     if (e.shield > 0) { e.shield = 0; e.beams = 0; e.stun = 0; B.rings = 2; R.ev.push(['opened', e.id]); } B.down -= DT; if ((B.rings -= DT) <= 0) { B.rings = wild ? 1.5 : 2.1; R.scatter(e, 'spike', s.x, s.y, wild ? 22 : 16, { a0: face, dmg: e.hit * .9 }); } if (B.down <= 0) { R.pylons(); B.warm = 2; } return true;
+  },
+  // Digs under the floor, comes up beneath someone and stays up for a while.
+  digger(o) {
+    const { R, e, B, s, f, d } = o, wild = e.hp < e.max * .5; if (!B.act) { B.act = 'dig'; B.w = 4; B.n = 1; } const crack = () => R.ev.push(['hatch', r1(s.x), r1(s.y)]);
+    if (B.act === 'dig') {
+      e.shield = 1; e.btn = 0; if (B.up > 0) { if ((B.up -= DT) > 0) return true; crack(); R.scatter(e, 'spike', s.x, s.y, wild ? 18 : 12, { a0: rand(0, 6), dmg: e.hit * .55 }); if (--B.n > 0) { B.w = 3; return true; } e.shield = 0; e.fix = null; pushOut(R.A, s, e.st.r); B.act = 'walk'; B.w = wild ? 4.4 : 5.4; B.cd = 1.2; return true; }
+      const v = Math.min(d, (wild ? 265 : 215) * DT); e.fix = { x: Math.max(60, Math.min(W - 60, s.x + o.dx * v)), y: Math.max(60, Math.min(H - 60, s.y + o.dy * v)) }; s.h = o.face; if ((B.w -= DT) <= 0 || d < 24) { B.up = wild ? .8 : 1; R.unsafe(s.x, s.y, 126, B.up, e, e.hit, 'stomp'); } return true;
+    }
+    if (B.cd <= 0) { B.cd = wild ? 1.7 : 2.4; rain(R, e, 3 + R.crew.length * 2, e.hit * .7); } if ((B.w -= DT) <= 0) { crack(); B.act = 'dig'; B.w = 4; B.up = 0; B.n = wild ? 2 : 1; return true; } return step(o);
+  },
+  // Pulls everyone in and stamps, or throws scrap about.
+  magnet(o) {
+    const { R, e, B, s, face } = o, wild = e.hp < e.max * .5; if (!B.act) { B.act = 'walk'; B.w = 1.6; }
+    if (B.act === 'walk') { step(o); if ((B.w -= DT * (wild ? 1.4 : 1)) > 0) return true; const a = any(['pull', 'pull', 'throw', 'ring', R.foes.length < 6 ? 'call' : 'throw'].filter(q => q !== B.was)); B.act = B.was = a; B.n = 0; B.next = .6; B.w = { pull: 3.5, throw: 2.4, ring: 2.2, call: 1.2 }[a]; R.ev.push(a === 'pull' ? ['pull', e.id, 2.2] : ['ready', e.id]);
+      if (a === 'throw') for (let i = 0; i < (wild ? 5 : 3) + R.crew.length; i++) { const p = i < R.up.length ? lead(R.up[i], .5) : { x: rand(90, W - 90), y: rand(90, H - 90) }; R.unsafe(Math.max(40, Math.min(W - 40, p.x)), Math.max(40, Math.min(H - 40, p.y)), 100, r1(1.35 + i * .22), e, e.hit * 1.5, 'load'); } if (a === 'call') R.wave(Array((wild ? 3 : 2) + (R.crew.length > 2 ? 1 : 0)).fill('roller')); return true; }
+    if (B.act === 'pull') { if (B.w > 1.3) { for (const q of R.up) { const g = far(q.s, s) || 1; if (g > 520 || g < 90 || q.shield > 0) continue; const v = (wild ? 185 : 150) * (1 - g / 640) * DT; q.s.x += (s.x - q.s.x) / g * v; q.s.y += (s.y - q.s.y) / g * v; pushOut(R.A, q.s, q.st.r); } } else if (!B.n) { B.n = 1; R.unsafe(s.x, s.y, 170, 1.25, e, e.hit * 1.6, 'stomp'); } }
+    B.next -= DT; if (B.act === 'ring' && B.next <= 0 && B.n < (wild ? 4 : 3)) { B.next = .45; B.n++; R.scatter(e, 'spike', s.x, s.y, 16, { a0: face + B.n * .2, dmg: e.hit * .75 }); } if ((B.w -= DT) <= 0) { B.act = 'walk'; B.w = wild ? 1 : 1.7; } return hold(e, face);
+  },
+  // The last one. Twice in the fight it shuts itself in, calls for help and comes back with beams.
+  foreman(o) {
+    const { R, e, B, s, d, f, face } = o, k = e.hp / e.max, ph = k < .34 ? 2 : k < .67 ? 1 : 0, wild = k < .5; if (!B.act) { B.act = 'walk'; B.w = 1.8; B.ph = 0; }
+    if (ph > B.ph) { B.ph = ph; B.act = 'shut'; B.w = 2.4; B.run = false; B.lane = 0; e.stun = 0; R.ev.push(['phase', e.id]); for (const q of R.up) if (far(q.s, s) < 330) { const a = Math.atan2(q.s.y - s.y, q.s.x - s.x); q.fling = { x: Math.cos(a) * 620, y: Math.sin(a) * 620, t: .32, hits: new Set() }; } R.wave([...R.pack(5 + R.crew.length * 4 + R.run.sector), { k: any(['gunner', 'ram', 'jumper', 'burner']), elite: true }]); }
+    if (B.act === 'shut') { e.shield = 1; e.beams = 0; if ((B.w -= DT) <= 0) { e.shield = 0; B.act = 'beam'; B.w = 5.5; B.dir = Math.random() < .5 ? 1 : -1; B.next = 1.4; } return hold(e, s.h); }
+    if (B.act === 'beam') { e.btn = 0; e.beams = wild ? 3 : 2; s.h = wrap(s.h + B.dir * .37 * DT); beams(R, e, e.beams); if (B.ph > 1 && (B.next -= DT) <= 0) { B.next = 1.6; R.scatter(e, 'spike', s.x, s.y, 12, { a0: rand(0, 6), dmg: e.hit * .7 }); } if ((B.w -= DT) <= 0) { e.beams = 0; B.act = 'walk'; B.w = 1.2; } return true; }
+    if (B.act === 'walk') { step(o); if ((B.w -= DT * (1 + B.ph * .3)) > 0) return true; const a = d < 160 && Math.random() < .6 ? 'stomp' : any(['charge', 'rain', 'volley', ...(B.ph ? ['shut'] : [])].filter(q => q !== B.was)); B.act = B.was = a; B.n = 0; B.next = .5;
+      if (a === 'charge') { B.n = 1 + B.ph; aim(R, e, face, .85 - B.ph * .1, 1.5, 108); } if (a === 'stomp') { B.w = .95; R.unsafe(s.x, s.y, 175, .9, e, e.hit * 1.3, 'stomp'); } if (a === 'rain') { B.w = 1.8; rain(R, e, 7 + B.ph * 3 + R.crew.length * 2, e.hit); } if (a === 'volley') { B.w = 2.6; R.ev.push(['ready', e.id]); } if (a === 'shut') B.w = 1.1; return true; }
+    if (B.act === 'charge') { const end = charge(R, e, { v: 660, hurt: 1.5 }); if (end) { if (--B.n > 0 && end !== 'wall') aim(R, e, face, .6, 1.3, 108); else { B.act = 'walk'; B.w = 1.5; if (end === 'wall') e.stun = 1.9; } } return true; }
+    if (B.act === 'volley' && (B.next -= DT) <= 0 && B.n < 5 + B.ph) { B.n++; B.next = .36; for (let i = -2; i < 3; i++) R.shell(e, 'shell', s.h + i * .16 + (B.n % 2 ? .08 : 0), e.hit * .65); } if ((B.w -= DT) <= 0) { B.act = 'walk'; B.w = 1.5 - B.ph * .3; } return hold(e, face);
   },
   // Sets half the floor on fire. There is always a way through.
   furnace(o) {
