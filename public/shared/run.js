@@ -8,7 +8,7 @@ export const REST = .15;                         // share of your health repaire
 export const FIRST = ['saw', 'gun', 'shotgun', 'cannon', 'flame', 'arc', 'gatling', 'rocket', 'laser', 'sticky', 'rail', 'plasma']; // good enough to start with
 
 // Shots that no weapon of its own fires: pieces of a grenade, a drone's bullets, what enemies shoot.
-export const AMMO = { shard: { speed: 620, range: 190, r: 5 }, ball: { speed: 300, range: 130, r: 9 }, bit: { speed: 300, range: 100, r: 6 }, drone: { speed: 780, range: 430, r: 4 }, missile: { speed: 340, range: 1100, r: 7 }, shell: { speed: 330, range: 520, r: 7 }, spike: { speed: 205, range: 1100, r: 8 }, slug: { speed: 1150, range: 1500, r: 6 }, lance: { speed: 1500, range: 1500, r: 11 }, ray: { speed: 1100, range: 1200, r: 8 } };
+export const AMMO = { shard: { speed: 620, range: 190, r: 5 }, ball: { speed: 300, range: 130, r: 9 }, bit: { speed: 300, range: 100, r: 6 }, drone: { speed: 780, range: 430, r: 4 }, missile: { speed: 340, range: 1100, r: 7 }, shell: { speed: 330, range: 520, r: 7 }, spike: { speed: 205, range: 1100, r: 8 }, slug: { speed: 1150, range: 1500, r: 6 }, lance: { speed: 1500, range: 1500, r: 11 }, ray: { speed: 1100, range: 1200, r: 8 }, fireball: { speed: 520, range: 460, r: 13 }, spear: { speed: 880, range: 560, r: 7 }, pellet: { speed: 950, range: 300, r: 5 } };
 // Marks on an enemy that everyone can see, sent with its position.
 export const HOT = 64, COLD = 128, ICE = 256, WEAK = 512, SIGHT = 1024, BARE = 2048;
 
@@ -151,6 +151,20 @@ export const DUO = {
 };
 export const paired = (up, id) => !!up.x[id] && DUO[id].guns.every(q => up.w[q]);
 
+// Final forms. Each needs a weapon with two finished routes, and works for as long as you carry it.
+export const APEX = {
+  top_saw: { name: 'Sawmill', gun: 'saw', text: 'Six more blades fly around you in a wide ring, whatever weapon you are using.' }, top_gun: { name: 'Bullet storm', gun: 'gun', text: 'Every enemy destroyed by your bullets bursts into ten more bullets.' },
+  top_shotgun: { name: 'Full circle', gun: 'shotgun', text: 'Every shot also fires 24 pellets in all directions.' }, top_cannon: { name: 'Barrage', gun: 'cannon', text: 'Six more explosions follow wherever a grenade lands.' },
+  top_flame: { name: 'Fire breather', gun: 'flame', text: 'Also throws balls of fire that explode and set the floor on fire.' }, top_arc: { name: 'Thunderstorm', gun: 'arc', text: 'While you fire, lightning strikes five enemies anywhere in the room, twice a second.' },
+  top_gatling: { name: 'Lead rain', gun: 'gatling', text: 'Every bullet that hits flies on to the next enemy.' }, top_rocket: { name: 'Air strike', gun: 'rocket', text: 'Every third shot calls in a line of explosions right across the room.' },
+  top_laser: { name: 'Kaleidoscope', gun: 'laser', text: 'Every bolt that hits an enemy breaks into four long beams.' }, top_sticky: { name: 'Epidemic', gun: 'sticky', text: 'Every enemy caught in an explosion gets a bomb of its own.' },
+  top_rail: { name: 'Executioner', gun: 'rail', text: 'Every hit explodes, and destroys anything below 40% health at once. Bosses take 60% more instead.' }, top_plasma: { name: 'Small sun', gun: 'plasma', text: 'A small sun circles around you and burns everything it touches.' },
+  top_harpoon: { name: 'Whaler', gun: 'harpoon', text: 'Every shot also spears the six enemies nearest to you.' }, top_tar: { name: 'Volcano', gun: 'tar', text: 'Every two seconds your puddles erupt and throw burning tar around.' },
+  top_mine: { name: 'Chain reaction', gun: 'mine', text: 'Every enemy you destroy, with any weapon, leaves a mine behind.' }, top_shock: { name: 'Aftershocks', gun: 'shock', text: 'Every enemy it hits sends out a smaller shockwave of its own.' },
+  top_coil: { name: 'Human coil', gun: 'coil', text: 'You are a coil too: lightning strikes the six enemies nearest to you all the time.' }
+};
+export const crowned = (up, id) => !!up.x[id] && !!up.w[APEX[id].gun], ripe = w => !!w && w.slice(0, 3).filter(n => n > 2).length > 1;
+
 // Bargains: something strong at a price. You can have each of them once.
 export const PACT = {
   glass: { name: 'Glass cannon', text: 'You do 60% more damage, but you have a third less health.' }, weight: { name: 'Dead weight', text: '90 more health, but you walk 15% slower.' },
@@ -158,7 +172,7 @@ export const PACT = {
   core: { name: 'Open core', text: 'Every enemy you destroy explodes, but you have no shield.' }, magnet: { name: 'Target', text: 'One more card to choose from every time, but 30% more enemies.' }
 };
 
-export const MORE = { ...EXTRA, ...GOLD, ...PACT, ...DUO }; // everything that is not a step of a weapon
+export const MORE = { ...EXTRA, ...GOLD, ...PACT, ...DUO, ...APEX }; // everything that is not a step of a weapon
 export const newUp = (mech = '') => ({ m: mech, w: { gun: [0, 0, 0] }, x: {} });
 export const speedOf = up => (1 + .08 * (up?.x.speed || 0)) * (up?.x.weight ? .85 : 1);
 export const might = up => (1 + .15 * (up?.x.power || 0)) * (up?.x.glass ? 1.6 : 1);
@@ -184,10 +198,11 @@ export function options(up) {
   for (const id of own) { const w = up.w[id]; let all = true; for (let r = 0; r < 3; r++) { const n = w[r]; if (n > 2) continue; all = false; L.push({ k: 'route', id, r, n: n + 1, v: [1.3, 2.6, 4.2][n], top: n > 1 }); } if (all) L.push({ k: 'route', id, r: 3, n: (w[3] || 0) + 1, v: 1 }); }
   for (const [id, E] of Object.entries(EXTRA)) { const n = up.x[id] || 0; if (n < E.max && (!E.mech || E.mech === up.m)) L.push({ k: 'extra', id, n: n + 1, v: E.rare ? .4 : n ? .75 : .5, top: !!E.rare }); }
   for (const [id, G] of Object.entries(GOLD)) if (!up.x[id] && G.needs.every(q => up.x[q])) L.push({ k: 'gold', id, n: 1, v: 3, top: true });
-  for (const [id, D] of Object.entries(DUO)) if (!up.x[id] && D.guns.every(q => up.w[q]?.reduce((a, b) => a + b, 0) > 1)) L.push({ k: 'duo', id, n: 1, v: 4, top: true }); return L;
+  for (const [id, D] of Object.entries(DUO)) if (!up.x[id] && D.guns.every(q => up.w[q]?.reduce((a, b) => a + b, 0) > 1)) L.push({ k: 'duo', id, n: 1, v: 4, top: true });
+  for (const [id, A] of Object.entries(APEX)) if (!up.x[id] && ripe(up.w[A.gun])) L.push({ k: 'apex', id, n: 1, v: 6, top: true }); return L;
 }
 export function apply(up, o) {
-  if (o.k === 'swap') { up.w = Object.fromEntries(Object.entries(up.w).map(([id, w]) => id === o.old ? [o.id, [...o.lv]] : [id, w])); for (const id in DUO) if (up.x[id] && !paired(up, id)) delete up.x[id]; return; }
+  if (o.k === 'swap') { up.w = Object.fromEntries(Object.entries(up.w).map(([id, w]) => id === o.old ? [o.id, [...o.lv]] : [id, w])); for (const id in DUO) if (up.x[id] && !paired(up, id)) delete up.x[id]; for (const id in APEX) if (up.x[id] && !crowned(up, id)) delete up.x[id]; return; }
   if (o.k === 'first') up.w = { [o.id]: [0, 0, 0] }; else if (o.k === 'weapon') up.w[o.id] = [0, 0, 0]; else if (o.k === 'route') up.w[o.id][o.r] = (up.w[o.id][o.r] || 0) + 1; else up.x[o.id] = (up.x[o.id] || 0) + 1;
 }
 // Three to choose from. type: '' any, 'first' the weapon you start with, 'gold' only strong ones, 'swap' trade in a weapon.
@@ -203,6 +218,7 @@ export const label = o => { // the words on a card. n: which step, of: how many 
   const W = WEAPONS[o.id]; if (o.k === 'first') return { name: W.name, sub: 'First weapon', text: FOUND[o.id] }; if (o.k === 'weapon') return { name: W.name, sub: 'New weapon', text: FOUND[o.id] };
   if (o.k === 'swap') return { name: W.name, sub: 'Trade', text: 'Replaces your ' + WEAPONS[o.old].name + '. Comes with ' + o.lv.reduce((a, b) => a + b, 0) + ' upgrades: ' + o.lv.map((n, r) => n ? ROUTES[o.id][r].name + ' ' + n : '').filter(Boolean).join(', ') + '.' };
   if (o.k === 'pact') return { name: PACT[o.id].name, sub: 'Bargain', text: PACT[o.id].text, pact: true };
+  if (o.k === 'apex') return { name: APEX[o.id].name, sub: 'Final form: ' + WEAPONS[APEX[o.id].gun].name, text: APEX[o.id].text, gold: true, apex: true };
   if (o.k === 'duo') return { name: DUO[o.id].name, sub: DUO[o.id].guns.map(q => WEAPONS[q].name).join(' + '), text: DUO[o.id].text, gold: true };
   if (o.k === 'gold') return { name: GOLD[o.id].name, sub: GOLD[o.id].needs.map(q => EXTRA[q].name).join(' + '), text: GOLD[o.id].text, gold: true }; if (o.k === 'extra') { const E = EXTRA[o.id]; return { name: E.name, sub: 'Works on everything', text: Array.isArray(E.text) ? E.text[o.n - 1] : E.text, n: o.n, of: E.max }; }
   if (o.r > 2) return { name: 'Master', sub: W.name, text: 'Hits 20% harder. You can take this as often as you like.', n: 0 }; const Q = ROUTES[o.id][o.r]; return { name: Q.name, sub: W.name, text: Q.steps[o.n - 1], n: o.n, of: 3, gold: o.n > 2 };

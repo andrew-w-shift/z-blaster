@@ -17,7 +17,7 @@ export function unlock() { // browsers only allow sound after the first click or
   setHeat(heat, true); if (saved.music > 0) music();
 }
 
-const AS = { homing: ['rocket'], sticky: ['mine', 1.35], harpoon: ['cannon', 1.45], tar: ['mine', .8], shell: ['cannon', 1.25], drone: ['gun', 1.5], missile: ['rocket', 1.5], slug: ['rail', .85], lance: ['rail', 1.2], ray: ['laser', .8] }; // weapons that borrow another recording, and its pitch
+const AS = { homing: ['rocket'], sticky: ['mine', 1.35], harpoon: ['cannon', 1.45], tar: ['mine', .8], shell: ['cannon', 1.25], drone: ['gun', 1.5], missile: ['rocket', 1.5], slug: ['rail', .85], lance: ['rail', 1.2], ray: ['laser', .8], fireball: ['flame', .8], spear: ['cannon', 1.45] }; // weapons that borrow another recording, and its pitch
 // rate: a fixed pitch. Then the same recording is used every time, so a row of them makes a tune.
 export function play(name, vol = 1, pan = 0, rate = 0) {
   if (AS[name]) [name, rate = 0] = AS[name]; const L = clips[name]; if (!ac || ac.state !== 'running' || !L?.length || vol < .02 || live >= MAX) return;

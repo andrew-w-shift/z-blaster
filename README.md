@@ -58,13 +58,14 @@ A second way to play, alone or with up to three others. Press **Salvage Run** in
 - Clear five rooms full of enemies, then fight the boss of the sector. There are six bosses. After each one you can go home or carry on, and everything gets tougher.
 - You start by choosing one of three weapons and can carry three. All 17 weapons can turn up. Each has three routes of three steps, and the last step changes how the weapon works.
 - Certain weapons work together. Take two steps in both weapons of a pair and a card can turn up that combines them. There are 17 pairs.
+- A weapon with two finished routes can take its final form, which goes a long way past what the weapon normally does. Each of the 17 weapons has its own.
 - There are 28 other upgrades, such as drones, circling blades and hits that set enemies on fire. Some improve the special of your mech. Eight gold upgrades unlock when you have both of the upgrades they need. Six bargains give you something strong at a price.
 - The gates show what comes next: a fight, a hard fight with a twist, an elite, holding out against the clock, a storage room full of crates, a workshop, a bargain or a repair bay.
 - Sometimes a courier runs through the room. Destroy it before it gets away and everyone gets one more upgrade.
 - A blue dome is a shield. It turns red as you wear it down, and then it breaks. Red circles and lines show where something is about to hit.
 - If you are destroyed, a teammate can repair you by standing next to you. The run ends when everyone is down.
 - Only bosses pay, and not much. You always keep it. Your best run is saved, and your own mech, weapons and ammo are never at risk.
-- The **Logbook** keeps every upgrade, finished route and enemy you have come across. It also lists 24 goals. Goals unlock things to start a run with, and new paint for your mech.
+- The **Logbook** keeps every upgrade, finished route and enemy you have come across. It also lists 25 goals. Goals unlock things to start a run with, and new paint for your mech.
 - Beating the boss of sector 3 opens danger 1. There are eight danger levels, and each one adds a rule that makes runs harder. Choose the level and what you start with on the Arena page.
 - Keys: 1 to 3 choose a card or a weapon, R deals new cards, and Tab shows everything you have collected.
 

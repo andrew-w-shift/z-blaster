@@ -305,5 +305,5 @@ export class Mech {
 }
 export const prop = (fn, glow = '#ffffff', key = fn.name) => mesh(once('x' + key, () => bake(fn, { a: '#6b6e70', b: '#6f7376' })), makeMaterial(glow, 2));
 export const gunMesh = id => mesh(partGeo(id in EXTRAS ? EXTRAS : WEAPONS, id, 'red'), makeMaterial('#ffe9c4', 1.6));
-// The picture of a pair: one weapon above the other.
-export function addPairs(D) { for (const [id, { guns: [p, q] }] of Object.entries(D)) EXTRAS['x_' + id] = b => { b.at([-5, 11, 0], null, .86, () => WEAPONS[p](b)); b.at([5, -11, 0], null, .86, () => WEAPONS[q](b)); b.box(50, 1.6, 7, 'brass', [0, 0, 0], [0, 0, .16], .5); }; }
+// The picture of a pair: one weapon above the other. The final form of a weapon stands on a brass plinth.
+export function addPairs(D, A) { for (const [id, { gun }] of Object.entries(A)) EXTRAS['x_' + id] = b => { b.at([0, 3, 0], null, 1.12, () => WEAPONS[gun](b)); b.cyl(19, 22, 5, 'brass', [0, -20, 0], null, 40, 1.4).cyl(15, 15, 3, 'dark', [0, -16.4, 0], null, 40, .6); for (let i = 0; i < 8; i++) b.at([0, -20, 0], [0, i * PI / 4, 0], 1, () => b.ball(2, 'hot', [21, 0, 0], null, 12)); }; for (const [id, { guns: [p, q] }] of Object.entries(D)) EXTRAS['x_' + id] = b => { b.at([-5, 11, 0], null, .86, () => WEAPONS[p](b)); b.at([5, -11, 0], null, .86, () => WEAPONS[q](b)); b.box(50, 1.6, 7, 'brass', [0, 0, 0], [0, 0, .16], .5); }; }

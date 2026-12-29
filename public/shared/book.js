@@ -1,6 +1,6 @@
 // What a player keeps from one Salvage Run to the next: the logbook, goals, things to start with and danger levels.
 import { WEAPONS } from './defs.js';
-import { ROUTES, EXTRA, GOLD, PACT, DUO, MORE, WILD, BOSSES, SECTORS, CRATES } from './run.js';
+import { ROUTES, EXTRA, GOLD, PACT, DUO, APEX, MORE, WILD, BOSSES, SECTORS, CRATES } from './run.js';
 
 /* ---------- danger levels ---------- */
 // Beating the boss of the last sector opens the next level. Each level adds its rule to those before it.
@@ -27,7 +27,7 @@ export const GOALS = {
   elite: { name: 'Elites', text: 'Destroy 25 elites.', paint: 'navy', of: 25, n: b => b.k.elite || 0 }, solo: { name: 'One weapon', text: 'Destroy the boss of sector 2 while you carry only one weapon.', paint: 'maroon', ok: s => boss(s) && s.sector > 1 && Object.keys(s.up.w).length === 1 },
   bosses: { name: 'Every boss', text: 'Destroy each of the bosses once.', paint: 'brass', of: Object.keys(BOSSES).length, n: beaten }, risk: { name: 'Danger 3', text: 'Destroy the boss of sector 3 at danger 3 or higher.', paint: 'purple', ok: s => boss(s) && s.sector === SECTORS && s.risk > 2 },
   scrap: { name: 'Scrapyard', text: 'Destroy 5,000 enemies in total.', paint: 'mint', of: 5000, n: b => b.k.all || 0 }, guns: { name: 'Gunsmith', text: 'Finish a route with every weapon.', paint: 'pink', of: Object.keys(ROUTES).length, n: b => new Set(b.w.map(q => q.slice(0, -1))).size },
-  top: { name: 'Danger 8', text: 'Destroy the boss of sector 3 at danger 8.', paint: 'gold', ok: s => boss(s) && s.sector === SECTORS && s.risk > 7 }, fast: { name: 'Quick', text: 'Destroy the boss of sector 1 within 6 minutes.', ok: s => boss(s) && s.sector === 1 && s.secs < 360 },
+  top: { name: 'Danger 8', text: 'Destroy the boss of sector 3 at danger 8.', paint: 'gold', ok: s => boss(s) && s.sector === SECTORS && s.risk > 7 }, apex: { name: 'Final form', text: 'Take the final form of a weapon.', ok: s => sum(s.up, APEX) > 0 }, fast: { name: 'Quick', text: 'Destroy the boss of sector 1 within 6 minutes.', ok: s => boss(s) && s.sector === 1 && s.secs < 360 },
   vault: { name: 'Empty shelves', text: 'Break all ' + CRATES + ' crates in one storage room.', ok: s => s.at === 'clear' && s.type === 'vault' && s.broken >= CRATES }, hold: { name: 'Untouched', text: 'Hold out for 40 seconds without losing any health.', ok: s => s.at === 'clear' && s.type === 'hold' && !s.lost },
   close: { name: 'Close call', text: 'Clear a room with less than 5 health left.', ok: s => s.at === 'clear' && s.type !== 'start' && s.hp < 5 && s.hp > 0 }, deep: { name: 'Sector 5', text: 'Reach sector 5.', ok: s => s.sector > 4 },
   crew: { name: 'Repair crew', text: 'Get three teammates back on their feet.', of: 3, n: b => b.k.help || 0 }, all: { name: 'Seen it all', text: 'Find every upgrade in the logbook.', of: Object.keys(MORE).length, n: b => b.x.length }
