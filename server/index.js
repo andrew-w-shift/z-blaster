@@ -6,6 +6,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { DT, VERSION } from '../public/shared/defs.js';
+import { KITS } from '../public/shared/book.js';
 import { check, clean } from '../public/shared/profile.js';
 import { Store } from './store.js';
 import { World } from './world.js';
@@ -68,7 +69,7 @@ const H = {
   enter(c, m) {
     if (c.ent) return; if (store.server.password && secret(m.w) !== store.server.password) { c.send({ t: 'refused', lock: 1, m: m.w ? 'Wrong password.' : 'This server is private. You need its password.' }); if (m.w && ++c.tries >= 5) c.ws.close(); return; } const p = check(m.p); if (!p) return c.send({ t: 'refused', m: 'This server did not accept your profile, because some of its values are not possible.' });
     for (const o of conns) if (o !== c && o.pilot?.id === p.id && o.ent) { out(o); o.send({ t: 'kicked' }); }
-    const e = world[m.run === 1 ? 'salvage' : 'enter']({ name: p.name, tag: p.tag, mech: p.mech, rating: p.rating, paint: p.paint, arms: p.arms, armor: p.armor, shield: p.shield, special: p.special, conn: c, pilot: p }, m.d); if (!e) return c.send({ t: 'refused', m: 'All arenas in your division are full. Try again in a moment.' }); c.pilot = p; c.name = p.name; c.ent = e; c.in = true; c.since = Date.now();
+    const e = world[m.run === 1 ? 'salvage' : 'enter']({ name: p.name, tag: p.tag, mech: p.mech, rating: p.rating, paint: p.paint, arms: p.arms, armor: p.armor, shield: p.shield, special: p.special, conn: c, pilot: p, risk: m.r, kit: typeof m.kt === 'string' && Object.hasOwn(KITS, m.kt) ? m.kt : '' }, m.d); if (!e) return c.send({ t: 'refused', m: 'All arenas in your division are full. Try again in a moment.' }); c.pilot = p; c.name = p.name; c.ent = e; c.in = true; c.since = Date.now();
   },
   choose(c, m) { const e = c.ent; if (e?.crew && Number.isInteger(m.i) && (e.room.phase === 'clear' || e.room.phase === 'start')) e.crew.choose(e, m.i); }, // an upgrade in a Salvage Run
   exit(c) { const e = c.ent; if (e && !e.crew && !e.dead && e.bt > 0) return c.send({ t: 'busy' }); c.leave(); }, // no leaving in the middle of a fight

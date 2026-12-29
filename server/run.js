@@ -4,6 +4,7 @@ import { TICK, DT, W, H, GATE, SNAP_EVERY, MECHS, WEAPONS, ITEMS, divOf, divLeve
 import { makeArena, GATES, cast, pushOut, bounce, wrap, FIRE } from '../public/shared/sim.js';
 import { CREW, ROOMS, SECTORS, REVIVE, HELP, REST, WILD, BOSSES, BOMB_R, OPEN, MOST, HOLD, VAULT, CRATES, DOORS, TWISTS, PACT, AMMO, HOT, COLD, ICE, WEAK, SIGHT, BARE, DUO, paired, newUp, kit, speedOf, might, pace, warm, steps, deal, apply, tough, budget, payOf, better } from '../public/shared/run.js';
 import { bring } from '../public/shared/profile.js';
+import { KITS, GOALS, RISKS, newBook, note, reached } from '../public/shared/book.js';
 import { Room, makeEnt } from './room.js';
 import { makeWild, edge, think, r1, r3, rand, any, far } from './wild.js';
 
@@ -11,15 +12,15 @@ const mix = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j 
 const plain = up => (1 + .05 * steps(up)) * might(up); // how hard everything hits that is not one of your weapons
 
 export class Run {
-  constructor(world) { this.world = world; this.sector = 1; this.n = 0; this.crew = []; this.div = 0; this.dealt = 0; this.over = 0; this.kills = 0; this.time = 0; this.bosses = mix(Object.keys(BOSSES)); this.shops = 0; this.next('start', -1); }
+  constructor(world, risk = 0) { this.world = world; this.risk = risk; this.sector = 1; this.n = 0; this.crew = []; this.div = 0; this.dealt = 0; this.over = 0; this.kills = 0; this.time = 0; this.bosses = mix(Object.keys(BOSSES)); this.shops = 0; this.next('start', -1); }
   // the parts of a World that a room asks for
   at() { return null; } map() { return undefined; } move() {} home() {}
   get open() { return !this.over && this.crew.length < CREW; }
   get boss() { const i = this.sector - 1, L = this.bosses; return L[i % L.length]; }
   enter(o) {
     const e = makeEnt({ ...o, div: divOf(o.rating), pilot: null, inf: true, low: false, slot: ['gun'], arms: { gun: { p: 1, m: 1, a: 0 } }, armor: 5, shield: 4, special: 2 });
-    Object.assign(e, { crew: this, owner: o.pilot, side: 'crew', up: newUp(o.mech), offers: [], down: false, help: 0, heat: 0, nb: 0, nz: 0, fr: 0, frT: 0, rr: 2, dealt: {}, lives: 0, at0: this.time }); e.st.id = -1; this.crew.push(e); this.fit(e);
-    const late = Math.max(0, this.dealt - 1); this.room.add(e); this.offer(e, ['first', ...Array(late).fill('')]); return e; // someone who joins later catches up
+    Object.assign(e, { crew: this, owner: o.pilot, side: 'crew', up: newUp(o.mech), offers: [], down: false, help: 0, heat: 0, nb: 0, nz: 0, fr: 0, frT: 0, rr: 2, dealt: {}, lives: 0, at0: this.time, lost: 0, news: { f: [], n: 0 } }); if (o.pilot) e.book = o.pilot.book ||= newBook(); e.st.id = -1; this.crew.push(e); this.fit(e);
+    const late = Math.max(0, this.dealt - 1); this.room.add(e); const K = o.kit && e.book?.f.some(f => GOALS[f].kit === o.kit) ? KITS[o.kit] : {}; e.rr += K.rr || 0; for (const id of K.give || []) this.take(e, { k: 'extra', id }); this.offer(e, ['first', ...(K.offers || []), ...Array(late).fill('')]); return e; // someone who joins later catches up
   }
   fit(e) {
     e.W = kit(e.up); e.P = Object.fromEntries(Object.keys(DUO).filter(id => paired(e.up, id)).map(id => [id, true])); e.slot = Object.keys(e.up.w); for (const id of e.slot) { e.arms[id] ||= { p: 1, m: 1, a: 0 }; if (e.mag[id] === undefined || e.mag[id] > e.W[id].mag) e.mag[id] = e.W[id].mag; } if (!e.slot.includes(e.w)) { e.w = e.slot[0]; e.rl = 0; e.charge = 0; e.cd = Math.max(e.cd || 0, .25); }
@@ -27,19 +28,28 @@ export class Run {
   }
   offer(e, types) { for (const type of types) e.offers.push({ type, list: null }); this.show(e); }
   show(e) {
-    for (;;) { const q = e.offers[0]; if (!q) return e.conn?.send({ t: 'pick', list: null }); q.list ||= deal(e.up, q.type, 3 + (e.up.x.magnet && q.type !== 'swap' ? 1 : 0)); if (q.list.length) return e.conn?.send({ t: 'pick', list: q.list, type: q.type, more: e.offers.length - 1, rr: e.rr }); e.offers.shift(); }
+    for (;;) { const q = e.offers[0]; if (!q) return e.conn?.send({ t: 'pick', list: null }); q.list ||= deal(e.up, q.type, 3 + (e.up.x.magnet && q.type !== 'swap' ? 1 : 0) - (this.risk > 6 && q.type !== 'first' ? 1 : 0)); if (q.list.length) return e.conn?.send({ t: 'pick', list: q.list, type: q.type, more: e.offers.length - 1, rr: e.rr }); e.offers.shift(); }
   }
   choose(e, i) { // i: a card. -1 deals new ones, -2 leaves things as they are
     const q = e.offers[0], o = q?.list?.[i]; if (!q) return; if (i === -1) { if (e.rr > 0) { e.rr--; q.list = null; this.show(e); } return; } if (i === -2) { if (q.type === 'swap' || q.type === 'pact') { e.offers.shift(); this.show(e); e.room.tellAll(true); } return; }
-    if (!o) return; e.offers.shift(); apply(e.up, o); e.rl = 0; const x = e.up.x, more = (n, heal = n) => { e.max = Math.max(20, Math.round(e.max + n)); if (!e.down) e.hp = Math.max(1, Math.min(e.max, e.hp + Math.max(0, heal))); };
+    if (!o) return; e.offers.shift(); this.take(e, o); this.show(e); e.room.tellAll(true);
+  }
+  take(e, o) {
+    apply(e.up, o); e.rl = 0; const x = e.up.x, more = (n, heal = n) => { e.max = Math.max(20, Math.round(e.max + n)); if (!e.down) e.hp = Math.max(1, Math.min(e.max, e.hp + Math.max(0, heal))); };
     if (o.id === 'armor' && o.k === 'extra') more(25); if (o.id === 'shield' && o.k === 'extra' && !x.core) { e.shMax += 15; e.sh = Math.min(e.shMax, e.sh + 15); }
     if (o.k === 'pact') { if (o.id === 'weight') more(90); if (o.id === 'glass') more(-e.max / 3, 0); if (o.id === 'core') e.shMax = e.sh = 0; }
-    this.fit(e); if (e.up.w[o.id]) e.mag[o.id] = e.W[o.id].mag; e.room.ev.push(['U', e.id, e.up, o.k === 'gold' || o.k === 'duo' || o.k === 'route' && o.n > 2 ? 1 : 0]); this.show(e); e.room.tellAll(true);
+    this.fit(e); if (e.up.w[o.id]) e.mag[o.id] = e.W[o.id].mag; e.room.ev.push(['U', e.id, e.up, o.k === 'gold' || o.k === 'duo' || o.k === 'route' && o.n > 2 ? 1 : 0]); if (e.book) { const n = note(e.book, e.up); if (n) { e.news.n += n; e.unsaved = true; } this.goals(e, 'pick'); }
   }
   // On to the next room. side: the gate everyone comes through
   next(kind, side) {
     if (kind === 'on') { this.sector++; this.n = 0; this.shops = 0; kind = 'fight'; if ((this.sector - 1) % this.bosses.length === 0) this.bosses = mix(this.bosses); } this.n++; this.kind = kind; const from = this.room, to = this.room = new RunRoom(this, kind);
-    for (const e of [...this.crew]) { from?.remove(e, true); e.fling = e.tow = null; if (e.down) to.stand(e, .35); to.add(e, side); } to.line(side); return to;
+    for (const e of [...this.crew]) { from?.remove(e, true); e.fling = e.tow = null; e.lost = 0; if (e.down) to.stand(e, .35); to.add(e, side); } to.line(side); return to;
+  }
+  // Has this player reached a goal? at: 'pick' an upgrade, 'clear' a room, 'end' of the run
+  goals(e, at) {
+    const b = e.book; if (!b) return; const R = e.room, s = { at, type: R.type, sector: this.sector, n: this.n, up: e.up, kills: e.kills, lost: e.lost, hp: e.down ? 0 : e.hp, secs: this.time - e.at0, risk: this.risk, broken: R.broken };
+    for (const id in GOALS) if (!b.f.includes(id) && reached(id, b, s)) { b.f.push(id); e.news.f.push(id); e.unsaved = true; e.conn?.send({ t: 'goal', id }); }
+    if (at === 'clear' && s.type === 'boss' && s.sector === SECTORS) { b.win++; e.unsaved = true; if (this.risk >= b.r && b.r < RISKS.length) { b.r = this.risk + 1; e.conn?.send({ t: 'goal', risk: b.r }); } }
   }
   leave(e) { this.record(e); const i = this.crew.indexOf(e); if (i >= 0) this.crew.splice(i, 1); e.room?.remove(e); }
   record(e) { const p = e.owner; if (!p) return false; const was = p.run, now = [this.sector, this.n, e.kills]; p.run = better(was, now); e.unsaved = true; return p.run === now && !!was; }
@@ -66,7 +76,7 @@ export class RunRoom extends Room {
   add(e, side) { super.add(e, side); if (e.side === 'crew') { if (e.conn && e.offers?.length) this.run.show(e); this.tellAll(true); } }
   state() {
     const B = this.ents.filter(e => e.T?.boss), Q = this.queue.length + (this.waves || []).reduce((s, w) => s + w.length, 0); if (B.length) this.bossed = B.map(e => e.id);
-    return { sector: this.run.sector, n: this.run.n, kind: this.type, tw: this.twist, st: this.run.over ? 'over' : this.phase, left: this.foes.length + Q, sec: this.clock > 0 && this.phase === 'fight' ? Math.ceil(this.clock) : 0, got: this.broken, ex: this.exits, wait: this.up.filter(e => e.offers.length).map(e => e.name), go: Math.ceil(this.go), boss: this.type === 'boss' && this.phase === 'fight' ? { name: BOSSES[this.run.boss].name, ids: this.bossed || [], more: this.foes.some(q => q.kind === 'pylon') ? 1 : this.foes.some(q => q.kind === 'wagon') ? 2 : 0 } : 0 };
+    return { risk: this.run.risk || undefined, sector: this.run.sector, n: this.run.n, kind: this.type, tw: this.twist, st: this.run.over ? 'over' : this.phase, home: this.run.home, left: this.foes.length + Q, sec: this.clock > 0 && this.phase === 'fight' ? Math.ceil(this.clock) : 0, got: this.broken, ex: this.exits, wait: this.up.filter(e => e.offers.length).map(e => e.name), go: Math.ceil(this.go), boss: this.type === 'boss' && this.phase === 'fight' ? { name: BOSSES[this.run.boss].name, ids: this.bossed || [], more: this.foes.some(q => q.kind === 'pylon') ? 1 : this.foes.some(q => q.kind === 'wagon') ? 2 : 0 } : 0 };
   }
   tellAll(now) { if (!now && this.tick % 6) return; const s = JSON.stringify(this.state()); if (s === this.said && !now) return; this.said = s; for (const e of this.crew) e.conn?.raw('{"t":"run","s":' + s + '}'); }
 
@@ -75,23 +85,23 @@ export class RunRoom extends Room {
     const { sector, n } = this.run, at = n + (sector - 1) * ROOMS, can = Object.keys(WILD).filter(k => WILD[k].cost && WILD[k].from <= at && k !== 'crawler'), L = []; this.about ||= mix(can).sort((a, b) => (Math.random() < .5) * (WILD[b].from - WILD[a].from)).slice(0, Math.min(4, 1 + Math.ceil(at / 3)));
     const share = Math.max(.28, .55 - at * .025); while (left >= 1) { const k = !this.about.length || Math.random() < share ? 'crawler' : any(this.about), T = WILD[k]; if (T.cost > left || T.most && L.filter(q => q === k).length >= T.most + sector - 1) { L.push('crawler'); left--; } else { L.push(k); left -= T.cost; } } return L;
   }
-  worth() { const { sector, n } = this.run, crew = Math.max(1, this.crew.length); return budget(sector, n, crew) * (this.crew.some(e => e.up.x.magnet) ? 1.3 : 1); }
+  worth() { const { sector, n } = this.run, crew = Math.max(1, this.crew.length); return budget(sector, n, crew) * (this.crew.some(e => e.up.x.magnet) ? 1.3 : 1) * (this.run.risk > 7 ? 1.25 : 1); }
   plan() {
     const { n, sector } = this.run; if (this.type === 'boss') return [BOSSES[this.run.boss].list.map(k => ({ k }))]; let c = this.worth(); if (this.type === 'hard') c *= 1.25; if (this.type === 'elite') c *= .7; if (this.twist === 'swarm') c *= 1.7; if (this.twist === 'big') c *= .5;
     const L = mix(this.pack(c)).map(k => ({ k })), waves = Math.min(4, 2 + Math.floor((n + sector - 1) / 3)), out = Array.from({ length: waves }, () => []); L.forEach((q, i) => out[i % waves].push(q));
-    if (this.type === 'elite') for (let i = 0, m = 1 + (this.crew.length > 2 ? 1 : 0) + (sector > 2 ? 1 : 0); i < m; i++) out[Math.max(0, waves - 1 - i)].push({ k: this.about.length ? any(this.about) : 'gunner', elite: true }); else if (sector > 1 && Math.random() < .25 * (sector - 1)) any(out).push({ k: any(this.about), elite: true }); return out;
+    if (this.type === 'elite') for (let i = 0, m = 1 + (this.crew.length > 2 ? 1 : 0) + (sector > 2 ? 1 : 0); i < m; i++) out[Math.max(0, waves - 1 - i)].push({ k: this.about.length ? any(this.about) : 'gunner', elite: true }); else if (this.run.risk > 1 && n + sector > 3 || sector > 1 && Math.random() < .25 * (sector - 1)) any(out).push({ k: any(this.about), elite: true }); return out;
   }
   gate() { const g = [0, 1, 2, 3].filter(i => !this.up.some(e => far(e.s, GATES[i]) < 190)); return g.length ? any(g) : Math.floor(rand(0, 4)); }
   wave(list) { const a = this.gate(), b = this.gate(), L = list.map(q => typeof q === 'string' ? { k: q } : q); L.forEach((q, i) => this.queue.push({ ...q, g: i % 2 ? a : b, t: .9 + i * Math.min(.22, 4 / L.length) })); for (const i of new Set([a, b])) this.ev.push(['horn', i]); }
   spawn(k, g, o = {}) { // g: a gate, or a point on the floor
-    const e = makeWild(k, this.run.sector, this.run.n, Math.max(1, this.crew.length), { twist: this.twist, ...o }); this.add(e, typeof g === 'number' ? g : undefined); if (typeof g === 'number') { const G = GATES[g], f = rand(-46, 46); e.s.x += G.dy * f; e.s.y += G.dx * f; } else { e.s.x = g.x; e.s.y = g.y; if (!e.T.speed) e.fix = g; } e.prot = typeof g === 'number' ? .5 : .25; pushOut(this.A, e.s, e.st.r); return e;
+    const e = makeWild(k, this.run.sector, this.run.n, Math.max(1, this.crew.length), { twist: this.twist, risk: this.run.risk, ...o }); this.add(e, typeof g === 'number' ? g : undefined); if (typeof g === 'number') { const G = GATES[g], f = rand(-46, 46); e.s.x += G.dy * f; e.s.y += G.dx * f; } else { e.s.x = g.x; e.s.y = g.y; if (!e.T.speed) e.fix = g; } e.prot = typeof g === 'number' ? .5 : .25; pushOut(this.A, e.s, e.st.r); return e;
   }
   hatch(k, x, y) { return this.foes.length > MOST + 12 ? null : this.spawn(k, { x: Math.max(30, Math.min(W - 30, x)), y: Math.max(30, Math.min(H - 30, y)) }, { twist: '' }); }
   pylons() { for (const [x, y] of [[.2, .24], [.8, .24], [.8, .76], [.2, .76]]) { const p = { x: W * x, y: H * y }; pushOut(this.A, p, 30); this.spawn('pylon', p); this.ev.push(['hatch', r1(p.x), r1(p.y)]); } }
   flow() {
     const { run } = this; if (run.over) { run.over -= DT; if (run.over <= 0) for (const e of [...this.crew]) e.conn ? e.conn.leave() : run.leave(e); return; }
     if (this.phase === 'start') { const L = this.crew, busy = L.filter(e => e.offers.length); if (!L.length) return; if (busy.length && L.length > 1) { this.go ||= 25; this.go -= DT; if (this.go <= 0) for (const e of busy) this.auto(e); } if (!L.some(e => e.offers.length)) { this.phase = 'fight'; this.go = 0; this.wait = 1; this.type = 'fight'; this.tellAll(true); } return; }
-    if (this.phase !== 'fight') return; if (this.wait > 0) { this.wait -= DT; if (this.wait > 0) return; this.waves = this.clock ? [] : this.plan(); this.size = 0; if (['fight', 'hard', 'elite'].includes(this.type) && run.n + run.sector > 2 && Math.random() < .17) this.later(rand(5, 11), () => { if (this.phase === 'fight') this.ev.push(['courier', this.spawn('courier', this.gate()).id]); }); }
+    if (this.phase !== 'fight') return; if (this.wait > 0) { this.wait -= DT; if (this.wait > 0) return; this.waves = this.clock ? [] : this.plan(); this.size = 0; if (this.type === 'boss' && run.risk > 5) this.later(9, () => { if (this.phase === 'fight') this.spawn(any(['gunner', 'jumper', 'ram', 'sniper', 'burner']), this.gate(), { elite: true }); }); if (['fight', 'hard', 'elite'].includes(this.type) && run.n + run.sector > 2 && Math.random() < .17) this.later(rand(5, 11), () => { if (this.phase === 'fight') this.ev.push(['courier', this.spawn('courier', this.gate()).id]); }); }
     for (const q of [...this.queue]) if ((q.t -= DT) <= 0 && this.foes.length < MOST) { this.queue.splice(this.queue.indexOf(q), 1); q.k === 'tower' ? (this.spawn('tower', { x: W / 2, y: H / 2 }), this.pylons()) : this.spawn(q.k, q.g, q); }
     if (this.twist === 'rain' && (this.nextT -= DT) <= 0) { this.nextT = Math.max(.5, 1.5 - .15 * run.sector); const q = any(this.up); for (const p of [q && { x: q.s.x + q.s.vx * .7 + rand(-50, 50), y: q.s.y + q.s.vy * .7 + rand(-50, 50) }, { x: rand(60, W - 60), y: rand(60, H - 60) }]) if (p) this.unsafe(p.x, p.y, 64, 1.3, null, 11 * (1 + .3 * run.sector), 'shell'); }
     if (this.clock > 0) { // against the clock
@@ -102,18 +112,18 @@ export class RunRoom extends Room {
   }
   auto(e) { for (let i = 0; e.offers.length && i < 40; i++) this.run.choose(e, Math.floor(rand(0, e.offers[0].list?.length || 1))); }
   clear() {
-    const { run } = this, calm = ['repair', 'shop', 'pact'].includes(this.type); this.phase = 'clear'; this.warns = []; this.soon = []; this.holes = []; this.shots = this.shots.filter(b => b.o.side === 'crew'); let picks = [...DOORS[this.type].picks]; if (this.type === 'vault') picks = Array(Math.min(3, Math.floor(this.broken / 4))).fill('');
-    for (const e of this.crew) { if (e.down) this.stand(e, .35); if (!calm) { e.special = Math.min(SP_CARRY, e.special + 1); if (!e.up.x.hunger) e.hp = Math.min(e.max, e.hp + e.max * REST); } run.record(e); if (this.type === 'boss') { e.rr++; if (run.sector > SECTORS) picks = ['gold', '', '', '']; } run.offer(e, picks); }
+    const { run } = this, calm = ['repair', 'shop', 'pact'].includes(this.type); this.phase = 'clear'; this.warns = []; this.soon = []; this.holes = []; this.shots = this.shots.filter(b => b.o.side === 'crew'); for (const e of this.crew) run.goals(e, 'clear'); let picks = [...DOORS[this.type].picks]; if (this.type === 'vault') picks = Array(Math.min(3, Math.floor(this.broken / 4))).fill('');
+    for (const e of this.crew) { if (e.down) this.stand(e, .35); if (!calm) { e.special = Math.min(SP_CARRY, e.special + 1); if (!e.up.x.hunger && run.risk < 5) e.hp = Math.min(e.max, e.hp + e.max * REST); } run.record(e); if (this.type === 'boss') { e.rr++; if (run.sector > SECTORS) picks = ['gold', '', '', '']; } run.offer(e, picks); }
     if (!calm && this.type !== 'vault') run.dealt += picks.length; else if (this.type === 'vault') run.dealt += picks.length;
     // Only bosses pay, and only in the first sectors.
     const k = this.type === 'boss' ? payOf(run.sector) : 0; if (k) for (const e of this.crew) { const d = divOf(e.rating), c = Math.round((30 + divLevel(d) * 7 + cashOf(d)) * k), s = Math.round(salvageOf(d) * k); e.carry += c; e.scrap += s; e.conn?.send({ t: 'gain', m: 'Boss destroyed: +' + c + ' credits and ' + s + ' salvage', c, s, room: 1 }); }
     // Gates lead on, never the one you came through. The way home is open after a boss.
     const free = mix([0, 1, 2, 3].filter(i => i !== this.from)); this.exits = [0, 0, 0, 0]; if (this.type === 'boss') { this.exits[free[0]] = 'on'; this.exits[free[1]] = 'home'; } else if (run.n >= ROOMS) this.exits[free[0]] = 'boss'; else {
-      const worn = this.type !== 'repair' && this.crew.some(e => e.hp < e.max * .6), bold = mix([['hard:' + any(Object.keys(TWISTS))], ['hold'], run.n + run.sector > 2 ? ['elite'] : ['hard:' + any(Object.keys(TWISTS))]]).flat(), calmer = mix(['vault', 'pact', ...(run.n + run.sector > 3 && !calm ? ['shop'] : [])]).filter(q => q !== this.type), k = [Math.random() < .6 ? 'fight' : bold[1], bold[0], worn ? 'repair' : Math.random() < .7 && !calm ? calmer[0] : bold[1]]; [...new Set(k)].forEach((q, i) => { this.exits[free[i]] = q; });
+      const worn = this.type !== 'repair' && this.crew.some(e => e.hp < e.max * .6), bold = mix([['hard:' + any(Object.keys(TWISTS))], ['hold'], run.n + run.sector > 2 ? ['elite'] : ['hard:' + any(Object.keys(TWISTS))]]).flat(), calmer = mix(['vault', 'pact', ...(run.n + run.sector > 3 && !calm ? ['shop'] : [])]).filter(q => q !== this.type), k = [Math.random() < .6 ? 'fight' : bold[1], bold[0], worn && run.risk < 8 ? 'repair' : Math.random() < .7 && !calm ? calmer[0] : bold[1]]; [...new Set(k)].forEach((q, i) => { this.exits[free[i]] = q; });
     } this.tellAll(true);
   }
   doors() {
-    if (this.phase !== 'clear' || this.run.over) return; const up = this.up, on = [0, 0, 0, 0]; for (const e of up) for (let i = 0; i < 4; i++) if (this.exits[i] && Math.abs(e.s.x - GATES[i].x) < GATE + 26 && Math.abs(e.s.y - GATES[i].y) < GATE + 26) { if (this.exits[i] === 'home') { if (e.conn) e.conn.leave(); else this.run.leave(e); return; } on[i]++; }
+    if (this.phase !== 'clear' || this.run.over) return; const up = this.up, on = [0, 0, 0, 0]; for (const e of up) for (let i = 0; i < 4; i++) if (this.exits[i] && Math.abs(e.s.x - GATES[i].x) < GATE + 26 && Math.abs(e.s.y - GATES[i].y) < GATE + 26) { if (this.exits[i] === 'home') { if (this.crew.length === 1) this.end(1); else if (e.conn) e.conn.leave(); else this.run.leave(e); return; } on[i]++; }
     const n = Math.max(...on), i = on.indexOf(n); if (!n) { this.go = 0; return; } const busy = this.crew.filter(e => e.offers.length); if (busy.length && this.crew.length === 1) return; // on your own you have all the time you need
     if (!this.go) this.go = busy.length ? 20 : 6; this.go -= DT; if (n === up.length && !busy.length || this.go <= 0) { for (const e of busy) this.auto(e); this.run.next(this.exits[i], (i + 2) % 4); }
   }
@@ -128,7 +138,7 @@ export class RunRoom extends Room {
       if (hit) { F.hits.add(hit); this.ev.push(['slam', r1(hit.s.x), r1(hit.s.y)]); this.stun(hit, 1); this.stun(e, 1); this.soft(() => { this.hurt(hit, 26 * plain(F.by.up), F.by, 'slam'); this.hurt(e, 26 * plain(F.by.up), F.by, 'slam'); }); }
     }
     for (const w of [...this.warns]) if ((w.t -= DT) <= 0) { this.warns.splice(this.warns.indexOf(w), 1); this.strike(w.x, w.y, w.r, w.dmg, w.o, w.w); }
-    for (const e of this.crew) if (e.down) { const near = this.up.some(q => far(q.s, e.s) < HELP); e.help = Math.max(0, Math.min(1, e.help + (near ? DT : -DT * .5) / REVIVE)); e.carryBar = Math.round(e.help * 100); if (e.help >= 1) this.stand(e, .4); } else { if (e.wasS && !(e.shield > 0) && e.up.x.discharge) this.pulse(e, 260, 55 * e.up.x.discharge * plain(e.up), 'wave', 580); e.wasS = e.shield > 0; if ((e.frT -= DT) <= 0) e.fr = 0; if (this.phase === 'fight') this.gadgets(e); }
+    for (const e of this.crew) if (e.down) { const near = this.up.some(q => far(q.s, e.s) < HELP); e.help = Math.max(0, Math.min(1, e.help + (near ? DT : -DT * .5) / REVIVE)); e.carryBar = Math.round(e.help * 100); if (e.help >= 1) { for (const q of this.up) if (q.book && far(q.s, e.s) < HELP) { q.book.k.help = (q.book.k.help || 0) + 1; q.unsaved = true; } this.stand(e, .4); } } else { if (e.wasS && !(e.shield > 0) && e.up.x.discharge) this.pulse(e, 260, 55 * e.up.x.discharge * plain(e.up), 'wave', 580); e.wasS = e.shield > 0; if ((e.frT -= DT) <= 0) e.fr = 0; if (this.phase === 'fight') this.gadgets(e); }
     this.flames(); this.pits(); this.flow(); if (this.run.room === this) this.tellAll();
   }
   snap() { this.bangs = 0; for (const [id, m] of this.dm) this.ev.push(['d', id, m[0], Math.max(1, Math.round(m[1])), m[2]]); this.dm.clear(); super.snap(); }
@@ -274,7 +284,7 @@ export class RunRoom extends Room {
   }
   hurt(q, dmg, by, w) {
     if (q.box || q.coil) return super.hurt(q, dmg, by, w); if (q.dead || this.mates(q, by) || this.run.over || q.side === 'crew' && this.phase === 'clear') return;
-    if (q.side === 'crew') { if (q.shield > 0 && q.up.x.mirror && by?.T && !by.dead) { const f = by; this.soft(() => this.hurt(f, dmg * 6 * plain(q.up), q, 'mirror')); this.ev.push(['bolt', r1(q.s.x), r1(q.s.y), f.id]); } const had = q.sh; super.hurt(q, dmg, by, w); if (had > 0 && q.sh <= 0 && q.up.x.wave && !q.down) this.pulse(q, 230, 34 * q.up.x.wave * plain(q.up), 'wave', 620); return; }
+    if (q.side === 'crew') { if (q.shield > 0 && q.up.x.mirror && by?.T && !by.dead) { const f = by; this.soft(() => this.hurt(f, dmg * 6 * plain(q.up), q, 'mirror')); this.ev.push(['bolt', r1(q.s.x), r1(q.s.y), f.id]); } const had = q.sh, hp = q.hp; super.hurt(q, dmg, by, w); if (this.phase === 'fight') q.lost += q.down ? hp : Math.max(0, hp - q.hp); if (had > 0 && q.sh <= 0 && q.up.x.wave && !q.down) this.pulse(q, 230, 34 * q.up.x.wave * plain(q.up), 'wave', 620); return; }
     if (q.prot > 0) return; if (q.shield > 0) { if (!this.dm.has(q.id)) this.dm.set(q.id, [0, 0, 0]); return; }
     const me = by?.side === 'crew' ? by : null, x = me?.up.x, hard = !this.quiet, D = me?.W[w === 'boom' ? 'gun' : w]; let crit = 0;
     if (me) {
@@ -301,7 +311,8 @@ export class RunRoom extends Room {
   kill(q, by, w) {
     q.hp = 0; q.bt = 0; q.charge = 0; q.firing = false; if (q.tow) { this.ev.push(['tow', q.tow.o.id, q.id, 0]); q.tow = null; }
     if (q.side === 'crew') { if ((q.up.x.spare || 0) > q.lives) { q.lives++; q.hp = Math.round(q.max * .5); q.prot = 2.5; this.ev.push(['spare', q.id]); this.pulse(q, 240, 40 * plain(q.up), 'wave', 640); return; } q.dead = 1; q.down = true; q.help = 0; q.rl = 0; this.ev.push(['down', q.id]); if (!this.up.length) this.end(); return; }
-    q.dead = .5; const me = by?.side === 'crew' ? by : null, x = me?.up.x; this.ev.push(['k', q.id, me ? me.id : 0, w || '']); const { sector, n } = this.run, k = tough(sector, n);
+    q.dead = .5; if (w !== 'end') for (const e of this.crew) if (e.book && (e === by || q.T.boss || q.T.part || q.kind === 'courier')) { const K = e.book.k; K[q.kind] = (K[q.kind] || 0) + 1; if (e === by) K.all = (K.all || 0) + 1; if (q.el) K.elite = (K.elite || 0) + 1; }
+    const me = by?.side === 'crew' ? by : null, x = me?.up.x; this.ev.push(['k', q.id, me ? me.id : 0, w || '']); const { sector, n } = this.run, k = tough(sector, n);
     if (me) {
       me.kills++; this.run.kills++; const D = me.W[w === 'boom' ? 'gun' : w]; if (me.P.butcher && (w === 'saw' || w === 'shotgun')) { me.mag.shotgun = me.W.shotgun.mag; if (me.w === 'shotgun') me.rl = 0; me.hp = Math.min(me.max, me.hp + 3); } if (x.supply && me.kills % (x.supply > 1 ? 12 : 24) === 0) me.special = Math.min(SP_CARRY, me.special + 1); if (x.leech) me.hp = Math.min(me.max, me.hp + 1.2 * x.leech); if (x.hunger) me.hp = Math.min(me.max, me.hp + 4); if (w === 'saw' && me.W.saw?.team) for (const e of this.up) if (e === me || far(e.s, me.s) < 230) e.hp = Math.min(e.max, e.hp + 8); if (x.frenzy) { me.fr = Math.min(x.limits ? 4 : .4 * x.frenzy, me.fr + .06 * x.frenzy); me.frT = x.limits ? 6 : 3; }
       const at = { x: q.s.x, y: q.s.y }, v = plain(me.up), late = (r, d) => this.later(.07 + Math.random() * .06, () => this.bang(at.x, at.y, r, d, me));
@@ -315,7 +326,7 @@ export class RunRoom extends Room {
   strike(x, y, r, dmg, o, w) { this.ev.push(['x', r1(x), r1(y), r, w]); for (const e of this.up) { const d = far(e.s, { x, y }) - e.st.r; if (d < r) this.hurt(e, dmg * (1 - .35 * Math.max(0, d) / r), null, w); } if (w === 'fire') this.patch(x, y, r * .92, dmg * .55, null, 3); this.pop(x, y, r, 40, null); }
   unsafe(x, y, r, t, o, dmg, w) { this.ev.push(['warn', r1(x), r1(y), r, t]); this.warns.push({ x, y, r, t, o, dmg, w }); }
   open(c, by) { if (this.type !== 'vault') return super.open(c, by); c.gone = true; this.crates.splice(this.crates.indexOf(c), 1); this.ev.push(['t', c.id]); this.broken++; if (Math.random() < .3) this.drop(c, 'repair', 20, 25); else if (c.big && Math.random() < .5) this.drop(c, 'special', 1, 25); }
-  end() {
-    this.run.over = 14; this.shots = []; this.warns = []; this.soon = []; const { sector, n } = this.run; for (const e of this.crew) { const best = e.owner?.run, fresh = this.run.record(e); e.conn?.send({ t: 'end', sector, n, kills: e.kills, secs: Math.round(this.run.time - e.at0), was: best || null, best: fresh, dealt: Object.entries(e.dealt).map(([k, v]) => [k, Math.round(v)]).sort((a, b) => b[1] - a[1]).slice(0, 5) }); } this.tellAll(true);
+  end(home = 0) { // home: you went home by yourself
+    this.run.over = home ? 40 : 14; this.run.home = home || undefined; this.shots = []; this.warns = []; this.soon = []; const { sector, n } = this.run; for (const e of this.crew) { const best = e.owner?.run, fresh = this.run.record(e); this.run.goals(e, 'end'); e.conn?.send({ t: 'end', home: home || undefined, news: e.news, risk: this.run.risk, sector, n, kills: e.kills, secs: Math.round(this.run.time - e.at0), was: best || null, best: fresh, dealt: Object.entries(e.dealt).map(([k, v]) => [k, Math.round(v)]).sort((a, b) => b[1] - a[1]).slice(0, 5) }); } this.tellAll(true);
   }
 }

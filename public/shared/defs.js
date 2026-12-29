@@ -66,9 +66,11 @@ export const armorHp = (m, l) => Math.round(MECHS[m].hp * (1 + .06 * (l - 1)));
 export const shieldHp = l => 20 + 7 * (l - 1);
 
 // Paint only colours the trim. The mechs themselves stay bare metal.
-export const PAINTS = [ // div: the division you must have reached
+export const PAINTS = [ // div: the division you must have reached. goal: the goal in Salvage Run that unlocks it
   { id: 'steel', name: 'Grey', div: 0, b: '#6f7376' }, { id: 'sand', name: 'Sand', div: 0, b: '#a08c66' }, { id: 'olive', name: 'Olive', div: 1, b: '#5f6a34' }, { id: 'blue', name: 'Blue', div: 1, b: '#2f5779' },
-  { id: 'red', name: 'Red', div: 2, b: '#8f2f22' }, { id: 'yellow', name: 'Yellow', div: 3, b: '#c79a22' }, { id: 'white', name: 'White', div: 4, b: '#c9c6bb' }, { id: 'black', name: 'Black', div: 5, b: '#1d1e20' }
+  { id: 'red', name: 'Red', div: 2, b: '#8f2f22' }, { id: 'yellow', name: 'Yellow', div: 3, b: '#c79a22' }, { id: 'white', name: 'White', div: 4, b: '#c9c6bb' }, { id: 'black', name: 'Black', div: 5, b: '#1d1e20' },
+  { id: 'orange', name: 'Orange', goal: 'courier', b: '#b9561a' }, { id: 'teal', name: 'Teal', goal: 'full', b: '#1d6f6c' }, { id: 'navy', name: 'Navy', goal: 'elite', b: '#22305a' }, { id: 'maroon', name: 'Maroon', goal: 'solo', b: '#551b20' },
+  { id: 'brass', name: 'Brass', goal: 'bosses', b: '#8a6a2e' }, { id: 'purple', name: 'Purple', goal: 'risk', b: '#5a3c80' }, { id: 'mint', name: 'Mint', goal: 'scrap', b: '#7fae93' }, { id: 'pink', name: 'Pink', goal: 'guns', b: '#b8607e' }, { id: 'gold', name: 'Gold', goal: 'top', b: '#e2b13c' }
 ];
 
 // Skill rating. Destroying a mech raises it, being destroyed lowers it. It decides which division you fight in.

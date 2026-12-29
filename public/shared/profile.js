@@ -1,6 +1,7 @@
 // A player's progress. It is kept on the player's own PC, so both sides use these rules:
 // the browser to buy things, and every server to check a profile before letting it in.
 import { better } from './run.js';
+import { tidyBook, mergeBook } from './book.js';
 import { MECHS, WEAPONS, PAINTS, MAX_UP, SP_CARRY, SP_COST, slots, free, upCost, magOf, divOf, deathCost, salvageOf, MIN_HP, DIVISIONS } from './defs.js';
 
 export const START_CREDITS = 200, STORE = 10; // STORE: how many magazines of ammo you can keep
@@ -20,6 +21,7 @@ export const earnCap = p => 3000 + p.kills * 400 + p.crates * 300 + p.time * 20,
 // Adds what a player brought home.
 export function bring(p, n, s = 0) { n = Math.max(0, Math.min(n, Math.floor(earnCap(p) - p.earned))); s = Math.max(0, Math.min(s, Math.floor(scrapCap(p) - p.salvaged))); p.credits += n; p.earned += n; p.salvage += s; p.salvaged += s; return [n, s]; }
 
+export const mayPaint = (p, c) => c.goal ? !!p.book?.f.includes(c.goal) : divOf(p.best) >= c.div;
 // Returns a tidy copy, or null when the numbers could not have come from playing.
 export function check(raw) {
   if (!raw || typeof raw !== 'object' || typeof raw.id !== 'string' || !/^[\w-]{16,64}$/.test(raw.id)) return null; const name = clean(raw.name, 16); if (name.length < 2) return null;
@@ -30,11 +32,11 @@ export function check(raw) {
   const { disc, ...arms } = raw.arms; if (disc) arms.sticky ||= disc; // Sticky Bombs took the place of the Disc Launcher
   for (const [id, a] of Object.entries(arms)) { if (!has(WEAPONS, id) || !a) return null; const q = p.arms[id] = { p: int(a.p, MAX_UP), m: int(a.m, MAX_UP), a: 0 }; if (!Number.isInteger(q.p) || !Number.isInteger(q.m) || q.p < 1 || q.m < 1) return null; q.a = free(id) ? 0 : Math.floor(Math.min(int(a.a, 1e6), magOf(id, q.m) * (STORE + 3))); if (!Number.isFinite(q.a)) return null; }
   for (const k of ['credits', 'earned', 'salvage', 'salvaged', 'rating', 'best', 'kills', 'deaths', 'crates', 'time', 'armor', 'shield', 'special']) if (!Number.isFinite(p[k])) return null; if (![p.armor, p.shield, p.special].every(Number.isInteger) || p.armor < 1 || p.shield < 1) return null;
-  p.best = Math.max(p.best, p.rating); const c = PAINTS.find(q => q.id === raw.paint); p.paint = c && divOf(p.best) >= c.div ? c.id : 'steel';
+  p.best = Math.max(p.best, p.rating); if (Array.isArray(raw.run) && raw.run.length === 3 && raw.run.every(v => Number.isInteger(v) && v >= 0 && v < 1e6)) p.run = [...raw.run]; p.book = tidyBook(raw.book, p.run); const c = PAINTS.find(q => q.id === raw.paint); p.paint = c && mayPaint(p, c) ? c.id : 'steel';
   if (p.credits + worth(p) > START_CREDITS + p.earned) return null;                             // owns more than it ever earned
   if (p.salvage + built(p) > p.salvaged || p.salvaged > scrapCap(p)) return null;
   if (p.earned > earnCap(p)) return null;               // earned more than its play time allows
-  if (p.best > p.kills * 24) return null; if (Array.isArray(raw.run) && raw.run.length === 3 && raw.run.every(v => Number.isInteger(v) && v >= 0 && v < 1e6)) p.run = [...raw.run]; return p;                                             // rated higher than its wins allow
+  if (p.best > p.kills * 24) return null; return p;                                             // rated higher than its wins allow
 }
 
 // Your progress is kept twice: in a file and in the browser. If one of them stopped being saved, the other is further along.
@@ -45,7 +47,7 @@ export function accept(old, raw) {
   const p = check(raw); if (!p || p.id !== old.id || ['earned', 'kills', 'deaths', 'crates', 'time', 'best', 'credits', 'salvaged', 'armor', 'shield'].some(k => p[k] < old[k])) return null;
   if (p.salvage < Math.max(0, old.salvage + p.salvaged - old.salvaged - (p.deaths - old.deaths) * deathCost(DIVISIONS.length - 1))) return null; // only being destroyed costs salvage
  
-  if (!old.mechs.every(m => p.mechs.includes(m)) || !Object.entries(old.arms).every(([id, a]) => p.arms[id] && p.arms[id].p >= a.p && p.arms[id].m >= a.m)) return null; if (p.run || old.run) p.run = better(old.run, p.run); return { ...p, name: old.name, tag: old.tag };
+  if (!old.mechs.every(m => p.mechs.includes(m)) || !Object.entries(old.arms).every(([id, a]) => p.arms[id] && p.arms[id].p >= a.p && p.arms[id].m >= a.m)) return null; if (p.run || old.run) p.run = better(old.run, p.run); p.book = mergeBook(old.book, p.book); return { ...p, name: old.name, tag: old.tag };
 }
 
 const build = (p, n) => { if (p.salvage < n) return 'You need ' + (n - p.salvage) + ' more salvage.'; p.salvage -= n; return null; };
@@ -64,6 +66,6 @@ export function shop(p, what, id) {
     case 'fill': if (!(e = spend(p, fillCost(p)))) for (const [k, q] of Object.entries(p.arms)) if (!free(k)) q.a = Math.max(q.a, magOf(k, q.m) * STORE); return e;
     case 'armor': case 'shield': if (p[what] >= MAX_UP) return 'That is already at the highest level.'; if (!(e = spend(p, upCost(p[what])))) p[what]++; return e;
     case 'special': if (p.special >= SP_CARRY) return 'You can carry ' + SP_CARRY + ' at most.'; if (!(e = spend(p, SP_COST))) p.special++; return e;
-    case 'paint': { const c = PAINTS.find(q => q.id === id); if (!c) return 'Unknown colour.'; if (divOf(p.best) < c.div) return 'You have not reached the division for that colour yet.'; p.paint = id; return null; }
+    case 'paint': { const c = PAINTS.find(q => q.id === id); if (!c) return 'Unknown colour.'; if (!mayPaint(p, c)) return c.goal ? 'Reach the goal for that colour first.' : 'You have not reached the division for that colour yet.'; p.paint = id; return null; }
   } return 'Unknown item.';
 }

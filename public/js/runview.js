@@ -147,7 +147,7 @@ export const RunView = {
     if (this.run.st === 'clear') this.run.ex.forEach((q, i) => { if (!q) return; const g = GATES[i], c = C(GATE[kindOf(q)] || '#a8ff9a'); for (let j = 0; j < 2; j++) { const k = (this.T * .6 + j * .5) % 1; fx.floor.push(g.x - g.dx * 8, 8, g.y - g.dy * 8, 34 + k * 34, 0, RING, c, 1.8, 1 - k, 2); } });
   },
   setRun(s) {
-    const was = this.run; this.run = s; if (s.st === 'over' && was?.st !== 'over') { this.over = { t: 0 }; this.nums.length = 0; play('sink', 1, 0, .6); play('boom', 1, 0, .5); } if (s.st === 'clear' && was?.st === 'fight') { play('level', .6, 0, .8); if (s.kind !== 'boss') this.say(s.kind === 'hold' ? 'You held out' : s.kind === 'vault' ? s.got + ' of 12 crates broken' : 'Room cleared', '', '#a8ff9a', 1.5); }
+    const was = this.run; this.run = s; if (s.st === 'over' && was?.st !== 'over' && s.home) play('level', 1, 0, .8); else if (s.st === 'over' && was?.st !== 'over') { this.over = { t: 0 }; this.nums.length = 0; play('sink', 1, 0, .6); play('boom', 1, 0, .5); } if (s.st === 'clear' && was?.st === 'fight') { play('level', .6, 0, .8); if (s.kind !== 'boss') this.say(s.kind === 'hold' ? 'You held out' : s.kind === 'vault' ? s.got + ' of 12 crates broken' : 'Room cleared', '', '#a8ff9a', 1.5); }
     if (s.st === 'fight' && was?.st === 'start') this.entered();
   },
   entered() { // what this room is about, shown for a moment
