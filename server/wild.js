@@ -8,7 +8,7 @@ export const r1 = v => Math.round(v * 10) / 10, r3 = v => Math.round(v * 1000) /
 let wid = 1e6; // enemies count from here, so their numbers never meet those of players
 
 // What can be special about an elite. The name says what to expect.
-const KINDS = { Armored: { sh: .6 }, Quick: { speed: 1.45, hp: .8 }, Volatile: { bang: true }, Splitting: { split: 2 } };
+const KINDS = { Armored: { sh: .6 }, Quick: { speed: 1.45, hp: .8 }, Volatile: { bang: true }, Splitting: { split: 2 }, Burning: { fire: true }, Shocking: { volt: true }, Leading: { calls: true }, Regenerating: { heals: true } };
 export function makeWild(kind, sector, room, crew, { elite = false, twist = '', risk = 0, half = false } = {}) { // risk: the danger level
   const T = WILD[kind], id = wid++, big = elite || twist === 'big' && !T.boss && !T.part && kind !== 'courier', style = elite ? any(Object.keys(KINDS).filter(k => k !== 'Splitting' || kind !== 'carrier')) : '', K = KINDS[style] || {}, S = big ? ELITE : twist === 'swarm' && !T.boss ? .88 : 1, k = tough(sector, room), r = Math.round(T.r * (big ? 1.25 : 1));
   const hp = Math.max(1, Math.round(T.hp * k * (T.boss || T.part ? [1, 1, 1.9, 2.8, 3.7][crew] / 1.5 : 1) * (elite ? 5 * (K.hp || 1) * (1 + .3 * (crew - 1)) : twist === 'big' ? 3 : twist === 'swarm' ? .55 : 1) * (risk > 0 ? 1.2 : 1) * (risk > 5 && T.boss ? 1.4 : 1) * (half ? .62 : 1)));

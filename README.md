@@ -63,6 +63,8 @@ A second way to play, alone or with up to three others. Press **Salvage Run** in
 - A weapon with two finished routes can take its final form, which goes a long way past what the weapon normally does. Each of the 17 weapons has its own.
 - There are 38 other upgrades, such as drones, circling blades and hits that set enemies on fire. Some improve the special of your mech. Twelve gold upgrades unlock when you have both of the upgrades they need. Six bargains give you something strong at a price.
 - The gates show what comes next: a fight, a hard fight with a twist, an elite, holding out against the clock, switches to turn on, a cart to push across, a hunt for couriers, a storage room, three crates with a surprise, a workshop, a weapon bench, a bargain or a repair bay.
+- Some rooms have something you can use once: an air raid button, an old turret, a repair post or a coolant tank. Stand next to it for a moment.
+- What you pick shows on your mech: armor plates, spikes, missile racks, mortars, coils and more.
 - Sometimes a courier runs through the room. Destroy it before it gets away and everyone gets one more upgrade.
 - A blue dome is a shield. It turns red as you wear it down, and then it breaks. Red circles and lines show where something is about to hit.
 - If you are destroyed, a teammate can repair you by standing next to you. The run ends when everyone is down.

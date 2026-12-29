@@ -288,6 +288,8 @@ export const DOORS = {
 };
 // What makes a hard fight hard.
 export const TWISTS = { swarm: 'Twice as many, but weaker', fast: 'Fast enemies', shields: 'Everyone has a shield', bombs: 'Enemies explode when destroyed', rain: 'Shells fall from above', big: 'Fewer, but much bigger', dark: 'The lights are out', split: 'The big ones break up into crawlers', close: 'Fire closes in from the walls', turbo: 'Everyone is faster, you too', again: 'Every enemy gets up once more' };
+// Things that stand in some rooms. Stand next to one for a moment and it works, once.
+export const TOOLS = { button: { name: 'Air raid', text: 'Shells fall on your enemies' }, turret: { name: 'Old turret', text: 'Fires at enemies for 20 seconds' }, medic: { name: 'Repair post', text: 'Repairs everyone by a third' }, freezer: { name: 'Coolant tank', text: 'Freezes every enemy for a moment' } }, REACH = 70;
 export const CALM = ['repair', 'shop', 'pact', 'bench']; // rooms without enemies
 // The way the cart takes. p: 0 at the start, 1 at the end
 export const cartAt = p => ({ x: 175 + 850 * p, y: 380 + Math.sin(p * Math.PI * 2) * 150 }), CART = 110; // CART: how close you have to be to push it

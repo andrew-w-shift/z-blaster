@@ -1,4 +1,5 @@
 // Every mech and weapon in Z-blaster. +x is forward, y is up, units match the game world.
+import { dress } from './worn.js';
 import * as THREE from 'three';
 import { Build, makeMaterial, mesh } from './kit.js';
 import { PAINTS } from '../../shared/defs.js';
@@ -319,6 +320,15 @@ const BODY = {
 // Four ducted fans round a small gun
 // A bale of pressed scrap, dropped by the crane.
 export const SCRAP = b => { b.box(74, 54, 62, 'rust', [0, 27, 0], null, 5); for (const [x, y, z, r, m] of [[-20, 50, 12, .3, 'gun'], [18, 53, -14, -.4, 'A'], [30, 24, 22, .5, 'steel'], [-34, 22, -16, -.3, 'dark'], [4, 30, 31, .2, 'gun'], [-10, 26, -31, -.25, 'A']]) b.box(30, 18, 24, m, [x, y, z], [r, r * 2, r], 2.4); for (const z of [-20, 20]) b.box(77, 57, 4, 'dark', [0, 27, z], null, .8); b.box(4, 57, 65, 'dark', [0, 27, 0], null, .8).ring(8, 2, 'steel', [0, 62, 0], null, 24).cyl(12, 12, 8, 'gun', [28, 50, 10], [PI / 2, .3, 0], 24, 1).rod(2.4, 46, 'copper', [-8, 58, -6], 'x', 12); };
+// What stands in some rooms for you to use. The turret has a head that turns.
+const BASE = b => b.cyl(24, 28, 7, 'gun', [0, 3.5, 0], null, 8, 2).cyl(21, 21, 2, 'hazard', [0, 8, 0], null, 8, .5).cyl(18, 18, 2.4, 'dark', [0, 9, 0], null, 30, .6);
+export const TOOL = {
+  button: b => { BASE(b); b.box(18, 26, 18, 'olive', [0, 21, 0], null, 2).plate([[11, 0], [11, 7], [-11, 14], [-11, 0]], 21, 'gun', [0, 33, 0], null, { bevel: 1.2 }).cyl(6.4, 7, 5, 'red', [1, 43, 0], [0, 0, -.32], 26, 1.2).ring(8, 1.4, 'hazard', [0, 41, 0], [PI / 2, .32, 0], 28).box(1, 7, 11, 'glass', [9.4, 24, 0], null, .3); b.mirror(() => b.cyl(4, 5, 9, 'gun', [-3, 16, 14], null, 16, .8).lathe([[4, 0], [4, 9], [2.4, 14], [.2, 17]], 'steel', [-3, 19, 14], null, 18).ring(4.1, .7, 'red', [-3, 25, 14], [PI / 2, 0, 0], 18)); },
+  turret: b => { BASE(b); b.cyl(9, 13, 18, 'gun', [0, 18, 0], null, 20, 1.6); for (let i = 0; i < 3; i++) b.at([0, 0, 0], [0, i * 2.094, 0], 1, () => b.box(20, 4, 5, 'steel', [12, 13, 0], [0, 0, -.6], .8)); },
+  head: b => { b.box(23, 15, 19, 'olive', [-2, 0, 0], null, 2).box(11, 5, 13, 'gun', [-3, 9, 0], null, 1).ball(3, 'glow', [10, 4, 0], [.5, 1, 1], 16); b.mirror(() => b.rod(3, 30, 'steel', [21, -1, 6], 'x', 20).rod(4, 7, 'dark', [34, -1, 6], 'x', 20).ring(3.6, .8, 'hazard', [18, -1, 6], [0, PI / 2, 0], 20).cyl(6, 6, 9, 'brass', [-4, -2, 13], [PI / 2, 0, 0], 22, 1)); },
+  medic: b => { BASE(b); b.box(20, 36, 24, 'A', [0, 27, 0], null, 2.4).box(22, 5, 26, 'gun', [0, 46, 0], null, 1.4).ball(4, 'glow', [0, 51, 0], [1, .7, 1], 18); for (const s of [1, -1]) b.box(1.4, 15, 5, 'red', [s * 10.4, 30, 0], null, .3).box(1.4, 5, 15, 'red', [s * 10.4, 30, 0], null, .3); b.mirror(() => b.box(15, 5, 1.4, 'red', [0, 30, 12.4], null, .3).box(5, 15, 1.4, 'red', [0, 30, 12.4], null, .3).tube([[8, 14, 12], [18, 18, 16], [19, 30, 15], [13, 37, 12]], 1.7, 'rubber')); },
+  freezer: b => { BASE(b); b.cyl(13, 13, 34, 'chrome', [0, 27, 0], null, 34, 5).ring(13.3, 1.6, 'gun', [0, 17, 0], [PI / 2, 0, 0], 36).ring(13.3, 1.6, 'gun', [0, 35, 0], [PI / 2, 0, 0], 36).box(1.4, 12, 11, 'glow', [13, 26, 0], null, .4).cyl(4, 5, 6, 'brass', [0, 47, 0], null, 20, .8).ring(7, 1.3, 'red', [0, 51, 0], [PI / 2, 0, 0], 26).rod(1, 13, 'red', [0, 51, 0], 'x', 8).rod(1, 13, 'red', [0, 51, 0], 'z', 8); b.mirror(() => b.tube([[0, 44, 5], [4, 45, 16], [2, 28, 19], [-2, 10, 17]], 1.8, 'copper')); }
+};
 // A mine cart full of scrap. It looks along x.
 export const CART = b => {
   b.plate([[-36, 14], [36, 14], [44, 46], [-44, 46]], 46, 'rust', [0, 0, 0], null, { bevel: 2.6 }).box(92, 5, 54, 'gun', [0, 46, 0], null, 1.6).box(74, 6, 40, 'dark', [0, 11, 0], null, 1.4).box(82, 1.6, 44, 'dark', [0, 48.6, 0], null, .4); for (const x of [-26, 0, 26]) b.box(4, 32, 50.5, 'gun', [x, 30, 0], null, .8);
@@ -345,7 +355,12 @@ export class Mech {
     this.legs = D.at.map(([hx, hz, fx, fz], i) => { const up = mesh(gu, this.mat), lo = mesh(gl, this.mat), ft = mesh(gf, this.mat); this.root.add(up, lo, ft); return { up, lo, ft, hip: new THREE.Vector3(hx, 0, hz), home: new THREE.Vector3(fx, 0, fz), pole: D.pole ? new THREE.Vector3(...D.pole) : new THREE.Vector3(fx, 14, fz).normalize(), ph: D.at.length === 2 ? i * .5 : D.at.length === 4 ? [0, .5, .5, 0][i] : [0, .5, .5, 0, 0, .5][i] }; });
     this.walk = 0; this.h = 0; this.amt = 0; this.kick = 0; this.mv = 0; this.time = Math.random() * 9; this.pose(0);
   }
-  arm(id) { if (id === this.weapon) return; this.weapon = id; if (!this.D.mounts.length || id === 'none') return; for (const g of this.guns) g.removeFromParent(); const W = partGeo(WEAPONS, id, this.paint), D = this.D; this.guns = D.mounts.map(([x, y, z]) => { const g = mesh(W, this.mat); g.position.set(x, y, z); g.scale.set(D.ws, D.ws, D.ws * (z < 0 ? -1 : 1)); g.userData.x = x; this.torso.add(g); return g; }); }
+  // Bolts on what you have picked in a Salvage Run. Weapons grow a little with every step.
+  wear(up) {
+    const L = dress(this.id, up), had = this.worn ||= new Map(); for (const [k, m] of had) if (!L.some(q => q[0] === k)) { m.removeFromParent(); had.delete(k); } for (const [k, fn] of L) if (!had.has(k)) { const m = mesh(once('w' + k + this.paint, () => bake(fn, { a: this.D.metal, b: trim(this.paint) })), this.mat); this.torso.add(m); had.set(k, m); } this.up = up; this.grow();
+  }
+  grow() { const w = this.up?.w?.[this.weapon], D = this.D, k = D.ws * (w ? 1 + Math.min(9, w[0] + w[1] + w[2]) * .028 + (this.up.x?.['top_' + this.weapon] ? .14 : 0) : 1); for (const g of this.guns) g.scale.set(k, k, k * (g.position.z < 0 ? -1 : 1)); }
+  arm(id) { if (id === this.weapon) return; this.weapon = id; if (!this.D.mounts.length || id === 'none') return; for (const g of this.guns) g.removeFromParent(); const W = partGeo(WEAPONS, id, this.paint), D = this.D; this.guns = D.mounts.map(([x, y, z]) => { const g = mesh(W, this.mat); g.position.set(x, y, z); g.scale.set(D.ws, D.ws, D.ws * (z < 0 ? -1 : 1)); g.userData.x = x; this.torso.add(g); return g; }); if (this.up) this.grow(); }
   // h: hull angle, t: turret angle, speed and dir: world movement
   update(dt, x, z, h, t, speed, dir) {
     this.time += dt; this.root.position.set(x, 0, z); this.root.rotation.y = -h; this.walk += speed * dt; this.amt += (Math.min(1, speed / 90) - this.amt) * Math.min(1, dt * 9); if (speed > 8) { const d = dir - h; this.mv += Math.atan2(Math.sin(d - this.mv), Math.cos(d - this.mv)) * Math.min(1, dt * 9); }
