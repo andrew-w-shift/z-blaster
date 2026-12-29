@@ -1,6 +1,6 @@
 // The enemies of a Salvage Run: how they are made and how they think. R is the room they are in.
 import { DT, W, H } from '../public/shared/defs.js';
-import { cast, pushOut, newState, wrap, turnTo, UP, DOWN, LEFT, RIGHT, AIM } from '../public/shared/sim.js';
+import { GATES, cast, pushOut, newState, wrap, turnTo, UP, DOWN, LEFT, RIGHT, AIM } from '../public/shared/sim.js';
 import { WILD, ELITE, tough, mean } from '../public/shared/run.js';
 import { route } from './bots.js';
 
@@ -10,8 +10,8 @@ let wid = 1e6; // enemies count from here, so their numbers never meet those of 
 // What can be special about an elite. The name says what to expect.
 const KINDS = { Armored: { sh: .6 }, Quick: { speed: 1.45, hp: .8 }, Volatile: { bang: true }, Splitting: { split: 2 } };
 export function makeWild(kind, sector, room, crew, { elite = false, twist = '' } = {}) {
-  const T = WILD[kind], id = wid++, big = elite || twist === 'big' && !T.boss && kind !== 'pylon', style = elite ? any(Object.keys(KINDS).filter(k => k !== 'Splitting' || kind !== 'carrier')) : '', K = KINDS[style] || {}, S = big ? ELITE : twist === 'swarm' && !T.boss ? .88 : 1, k = tough(sector, room), r = Math.round(T.r * (big ? 1.25 : 1));
-  const hp = Math.max(1, Math.round(T.hp * k * (T.boss || kind === 'pylon' ? [1, 1, 1.9, 2.8, 3.7][crew] / 1.5 : 1) * (elite ? 5 * (K.hp || 1) * (1 + .3 * (crew - 1)) : twist === 'big' ? 3 : twist === 'swarm' ? .55 : 1)));
+  const T = WILD[kind], id = wid++, big = elite || twist === 'big' && !T.boss && !T.part && kind !== 'courier', style = elite ? any(Object.keys(KINDS).filter(k => k !== 'Splitting' || kind !== 'carrier')) : '', K = KINDS[style] || {}, S = big ? ELITE : twist === 'swarm' && !T.boss ? .88 : 1, k = tough(sector, room), r = Math.round(T.r * (big ? 1.25 : 1));
+  const hp = Math.max(1, Math.round(T.hp * k * (T.boss || T.part ? [1, 1, 1.9, 2.8, 3.7][crew] / 1.5 : 1) * (elite ? 5 * (K.hp || 1) * (1 + .3 * (crew - 1)) : twist === 'big' ? 3 : twist === 'swarm' ? .55 : 1)));
   const sh = Math.round((T.shield ? T.shield * k * (elite ? 3 : 1) : 0) + (K.sh || 0) * hp + (twist === 'shields' && !T.boss && !T.shield ? 26 * k : 0)), speed = T.speed * rand(.92, 1.08) * (K.speed || 1) * (twist === 'fast' ? 1.35 : 1) * (sector > 3 ? 1.12 : 1);
   return { id, side: 'wild', kind, T, el: elite ? 1 : 0, z: S, K, name: (style ? style + ' ' : '') + T.name.toLowerCase().replace(/^./, c => style ? c : c.toUpperCase()), tag: '', mech: kind, div: 0, rating: 0, paint: 'steel', M: { r }, st: { speed, turn: T.turn * (big ? .8 : 1), r, id }, base: speed, s: newState(), hp, max: hp, sh, shMax: sh, hit: T.dmg * mean(sector, room) * (elite ? 1.35 : big ? 1.2 : 1), slot: ['none'], w: 'none', arms: {}, mag: {}, inq: [], hist: [], by: new Map(), took: 0, dead: 0, prot: 0, shield: 0, bt: 0, hurtT: 0, carry: 0, spcd: 0, charge: 0, btn: 0, aim: 0, brain: { t: Math.floor(rand(0, 12)), cd: rand(.5, 1.8), side: Math.random() < .5 ? 1 : -1 } };
 }
@@ -71,6 +71,20 @@ const MIND = {
     const p = B.pal && !B.pal.dead ? B.pal : null; if (d < 210) { o.mx = -o.dx; o.my = -o.dy; if (edge(s.x, s.y, e.st.r + 14, o.mx, o.my)) [o.mx, o.my] = [-o.dy * B.side, o.dx * B.side]; } else if (p) { const g = far(p.s, s) || 1; o.mx = g > 120 ? (p.s.x - s.x) / g : 0; o.my = g > 120 ? (p.s.y - s.y) / g : 0; o.face = Math.atan2(p.s.y - s.y, p.s.x - s.x); } else orbit(o, 260, 420); return step(o);
   },
   pylon(o) { o.e.btn = 0; return true; },
+  // Throws balls of fire that keep burning on the floor.
+  burner(o) { const { R, e, B, f, d } = o; if (B.cd <= 0 && d < 620) { B.cd = rand(2.6, 3.6); const p = lead(f, .55); R.ev.push(['rain', e.id]); R.unsafe(p.x + rand(-24, 24), p.y + rand(-24, 24), 60, 1.05, e, e.hit, 'fire'); } orbit(o, 210, 380, .5); return step(o); },
+  // Flies over walls. It hovers for a moment, fires, and moves on.
+  wasp(o) {
+    const { R, e, B, s, f, d, face } = o; e.btn = 0; if (!B.at || (B.stay -= DT) <= 0) { const a = Math.atan2(s.y - f.s.y, s.x - f.s.x) + rand(-1.3, 1.3), r = rand(170, 290), p = { x: Math.max(50, Math.min(W - 50, f.s.x + Math.cos(a) * r)), y: Math.max(50, Math.min(H - 50, f.s.y + Math.sin(a) * r)) }; pushOut(R.A, p, 18); B.at = p; B.stay = rand(1.6, 2.6); B.shot = 2; }
+    const gx = B.at.x - s.x, gy = B.at.y - s.y, g = Math.hypot(gx, gy), v = Math.min(g, e.st.speed * 1.7 * DT * Math.min(1, .25 + g / 90)); e.fix = { x: s.x + (g > 1 ? gx / g * v : 0), y: s.y + (g > 1 ? gy / g * v : 0) }; s.h = turnTo(s.h, face, 6 * DT);
+    if (g < 40 && B.cd <= 0 && B.shot > 0 && d < 420) { B.shot--; B.cd = .28; R.shell(e, 'shell', face + rand(-.06, .06), e.hit); } return true;
+  },
+  // Runs away with an upgrade. It hurts nobody, and leaves through a gate if you are too slow.
+  courier(o) {
+    const { R, e, B, s } = o; B.life = (B.life ?? 14) - DT; const near = q => Math.min(...R.up.map(p => far(p.s, q)), 999); if (B.life <= 0) { const g = GATES.map(g => [far(g, s) - near(g) * .5, g]).sort((a, b) => a[0] - b[0])[0][1]; B.to ||= g; if (far(B.to, s) < 70 || B.life < -9) { R.ev.push(['fled', r1(s.x), r1(s.y)]); R.remove(e, true); return false; } }
+    else if (!B.to || (B.new -= DT) <= 0 || far(B.to, s) < 50 || near(B.to) < 170) { let b = null, bd = -1e9; for (let i = 0; i < 12; i++) { const p = { x: rand(70, W - 70), y: rand(70, H - 70) }, d = near(p) - far(p, s) * .35; if (d > bd) { bd = d; b = p; } } B.to = b; B.new = 2.5; }
+    if (B.life <= 0 && !B.out) { B.out = true; B.to = null; return step(o); } if (--B.w2 > 0) { [o.mx, o.my] = B.dir; } else { B.w2 = 8; const g = route(R.A, s.x, s.y, B.to.x, B.to.y), n = Math.hypot(g[0] - s.x, g[1] - s.y) || 1; B.dir = [o.mx, o.my] = [(g[0] - s.x) / n, (g[1] - s.y) / n]; } o.face = Math.atan2(o.my, o.mx); return step(o);
+  },
 
   /* ---------- bosses ---------- */
   // Walks towards someone, then does one of four things. All of them can be seen coming.
@@ -95,6 +109,33 @@ const MIND = {
     const { R, e, B, s, face } = o, wild = e.hp < e.max * .5; e.btn = 0; if (!B.on) { B.on = 1; B.dir = 1; B.turn = 7; B.warm = 2; B.next = 5; }
     const live = R.foes.some(q => q.kind === 'pylon'); if (live) { e.shield = 1; e.beams = B.warm > 0 ? 0 : wild ? 3 : 2; if (B.warm > 0) { B.warm -= DT; return true; } if ((B.turn -= DT) <= 0) { B.dir = -B.dir; B.turn = rand(6, 9); B.warm = .9; R.ev.push(['ready', e.id]); return true; } s.h = wrap(s.h + B.dir * (wild ? .5 : .4) * DT); beams(R, e, e.beams); if ((B.next -= DT) <= 0) { B.next = wild ? 7 : 9; if (R.foes.length < 16) R.wave(R.pack(4 + R.crew.length * 2 + R.run.sector * 2)); } B.down = 9; return true; }
     if (e.shield > 0) { e.shield = 0; e.beams = 0; e.stun = 0; B.rings = 2; R.ev.push(['opened', e.id]); } B.down -= DT; if ((B.rings -= DT) <= 0) { B.rings = wild ? 1.5 : 2.1; R.scatter(e, 'spike', s.x, s.y, wild ? 22 : 16, { a0: face, dmg: e.hit * .9 }); } if (B.down <= 0) { R.pylons(); B.warm = 2; } return true;
+  },
+  // Sets half the floor on fire. There is always a way through.
+  furnace(o) {
+    const { R, e, B, s, f, face } = o, wild = e.hp < e.max * .5; if (!B.act) { B.act = 'walk'; B.w = 1.8; } const fire = (x, y, t, r = 58) => { if (x > -20 && x < W + 20 && y > -20 && y < H + 20) R.unsafe(x, y, r, r1(t), e, e.hit * 1.5, 'fire'); };
+    if (B.act === 'walk') {
+      step(o); if ((B.w -= DT * (wild ? 1.4 : 1)) > 0) return true; const a = any(['stripes', 'ring', 'spit', 'vent'].filter(q => q !== B.was)); B.act = B.was = a; B.n = 0; B.next = .1; B.w = { stripes: 3.4, ring: 2.4, spit: 2.6, vent: 2.6 }[a]; R.ev.push([a === 'vent' ? 'ready' : 'rain', e.id]);
+      if (a === 'stripes') { const flat = Math.random() < .5, n = flat ? 6 : 10, k = Math.random() < .5 ? 0 : 1, L = flat ? W : H; for (let i = 0; i < n; i++) { const c = ((i + .5) / n) * (flat ? H : W); for (let j = 0; j < Math.ceil(L / 112); j++) { const u = 56 + j * 112; if (i % 2 === k) flat ? fire(u, c, 1.5 + j * .03, 60) : fire(c, u, 1.5 + j * .03, 60); } } }
+      if (a === 'ring') for (const q of R.up) { const gap = Math.random() * 6.28; for (let i = 0; i < 11; i++) { const g = gap + .55 + i / 11 * 5.2; fire(q.s.x + Math.cos(g) * 165, q.s.y + Math.sin(g) * 165, 1); } fire(q.s.x, q.s.y, 1.9, 92); }
+      return true;
+    }
+    B.next -= DT; if (B.act === 'spit' && B.next <= 0 && B.n < (wild ? 9 : 6)) { B.next = .26; B.n++; const q = any(R.up), p = lead(q, .7); fire(p.x + rand(-40, 40), p.y + rand(-40, 40), 1); } if (B.act === 'vent' && B.next <= 0 && B.n < (wild ? 4 : 3)) { B.next = .6; B.n++; R.scatter(e, 'spike', s.x, s.y, wild ? 22 : 16, { a0: face + B.n * .2, dmg: e.hit }); }
+    if ((B.w -= DT) <= 0) { B.act = 'walk'; B.w = wild ? .8 : 1.5; } return hold(e, face);
+  },
+  // Drives after you with its wagons behind it. Every wagon it loses makes it faster.
+  engine(o) {
+    const { R, e, B, s, f } = o; e.btn = 0; if (!B.cars) { B.cars = []; B.path = []; B.h = Math.atan2(H / 2 - s.y, W / 2 - s.x); B.all = 4 + (R.run.sector > 2 ? 1 : 0); for (let i = 0; i < B.all; i++) { const c = R.spawn('wagon', { x: s.x, y: s.y }); c.brain.i = i; c.gap = 0; B.cars.push(c); } B.rush = 0; B.cool = 5; }
+    B.cars = B.cars.filter(c => !c.dead && c.room === R); const lostN = B.all - B.cars.length; B.cool -= DT; if (B.rush > 0) B.rush -= DT; else if (B.cool <= 0 && B.see) { B.cool = rand(5, 7) - lostN * .5; B.warm = .7; R.ev.push(['ready', e.id]); } if (B.warm > 0 && (B.warm -= DT) <= 0) B.rush = 1.5;
+    let want = Math.atan2(f.s.y - s.y, f.s.x - s.x) + Math.sin(R.tick / 60) * .5; const m = 100, cx = Math.cos(B.h), cy = Math.sin(B.h); if (s.x < m && cx < 0 || s.x > W - m && cx > 0 || s.y < m && cy < 0 || s.y > H - m && cy > 0) want = Math.atan2(H / 2 - s.y, W / 2 - s.x); const rush = B.rush > 0; B.h = turnTo(B.h, want, (rush ? .7 : 1.35 + lostN * .08) * DT);
+    const v = (e.cold > 0 ? .6 : 1) * (rush ? 330 : B.warm > 0 ? 70 : 128 + lostN * 17), x = Math.max(44, Math.min(W - 44, s.x + Math.cos(B.h) * v * DT)), y = Math.max(44, Math.min(H - 44, s.y + Math.sin(B.h) * v * DT)), moved = Math.hypot(x - s.x, y - s.y); e.fix = { x, y }; s.h = B.h; e.quick = rush;
+    if (moved > .3) { B.path.unshift({ x, y, d: moved }); if (B.path.length > 900) B.path.pop(); } B.cars.forEach((c, i) => { const to = 82 + i * 70; c.gap += Math.max(-140 * DT, Math.min(moved + 40 * DT, to - c.gap)); let left = c.gap, k = 0; while (k < B.path.length - 1 && left > B.path[k].d) { left -= B.path[k].d; k++; } const p = B.path[k] || s, q = B.path[Math.max(0, k - 4)] || s; c.fix = { x: p.x, y: p.y }; if (far(p, q) > .5) c.s.h = Math.atan2(q.y - p.y, q.x - p.x); });
+    for (const b of R.A.obs) if (b.k === 'barrels' && b.up && Math.abs(b.x - x) < b.w + 44 && Math.abs(b.y - y) < b.h + 44) R.chip(b, 99, null);
+    for (const q of R.up) if (far(q.s, { x, y }) < e.st.r + q.st.r + 9 && R.tick - (q.ran || -99) > 30) { q.ran = R.tick; R.hurt(q, e.hit * (rush ? 1.4 : 1), e, 'charge'); const a = Math.atan2(q.s.y - y, q.s.x - x); q.fling = { x: Math.cos(a) * 520, y: Math.sin(a) * 520, t: .3, hits: new Set() }; }
+    if (!B.cars.length && (B.vent = (B.vent ?? 2) - DT) <= 0) { B.vent = 2.6; R.scatter(e, 'spike', s.x, s.y, 18, { a0: B.h, dmg: e.hit * .6 }); } return true;
+  },
+  wagon(o) { // guns, mortars, and one full of crawlers
+    const { R, e, B, d, face, f } = o, k = B.i % 3; e.btn = 0; if (B.cd > 0 || e.gap < 60) return true; if (k === 0) { if (!B.see || d > 480) return true; B.n = (B.n || 0) + 1; B.cd = B.n % 4 ? .2 : rand(2, 3); R.shell(e, 'shell', face + rand(-.07, .07), e.hit); }
+    else if (k === 1) { B.cd = rand(3.4, 4.6); R.ev.push(['rain', e.id]); for (let i = 0; i < 2; i++) { const p = lead(f, .6); R.unsafe(p.x + rand(-70, 70) * i, p.y + rand(-70, 70) * i, 58, 1.2 + i * .25, e, e.hit * 1.4, 'shell'); } } else { B.cd = rand(6, 8); if (R.foes.length < 18) { for (let i = 0; i < 2 + R.crew.length; i++) R.hatch('crawler', e.s.x + rand(-44, 44), e.s.y + rand(-44, 44)); R.ev.push(['hatch', r1(e.s.x), r1(e.s.y)]); } } return true;
   },
   // Hammer runs people over, Needle picks them off. Whoever is left alone gets angry.
   hammer(o) {

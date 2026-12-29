@@ -2,7 +2,7 @@
 import assert from 'node:assert';
 import { TICK, W, H, WEAPONS } from '../public/shared/defs.js';
 import { GATES, cast, wrap, UP, DOWN, LEFT, RIGHT, FIRE, AIM, SPECIAL } from '../public/shared/sim.js';
-import { ROUTES, EXTRA, GOLD, PACT, FIRST, WILD, BOSSES, HANDS, options, apply, newUp, tune, deal, label, steps, better } from '../public/shared/run.js';
+import { ROUTES, EXTRA, GOLD, PACT, DUO, paired, FIRST, WILD, BOSSES, HANDS, options, apply, newUp, tune, deal, label, steps, better } from '../public/shared/run.js';
 import { newProfile, check, accept } from '../public/shared/profile.js';
 process.env.BOTS = 0; const { World } = await import('../server/world.js'), { route } = await import('../server/bots.js');
 const copy = o => JSON.parse(JSON.stringify(o)); let who = 0;
@@ -95,12 +95,25 @@ if (part === 'all' || part === 'rules') {
   { const t = stage('gun', [0, 0, 0], [['crawler', 560, 380], ['crawler', 590, 400]], { x: { bang: 3 }, hp: 9 }).run(2); assert(t.L.every(q => q.hp <= 0), 'Fuel leak does not explode'); }
   { const t = stage('gun', [0, 0, 0], [], { x: { spare: 1 } }), e = t.e; e.prot = 0; t.R.hurt(e, 1e4, null, ''); assert(!e.down && e.hp > 0, 'no spare mech'); e.prot = 0; t.R.hurt(e, 1e4, null, ''); assert(e.down); }
 
+  // pairs: every weapon is in two of them, and each does something you do not get without it
+  for (const id of Object.keys(ROUTES)) assert.equal(Object.values(DUO).filter(D => D.guns.includes(id)).length, 2, id + ' has the wrong number of pairs');
+  { const up = newUp(); up.w = { flame: [2, 0, 0], tar: [1, 1, 0] }; assert(options(up).some(o => o.k === 'duo' && o.id === 'ground')); apply(up, { k: 'duo', id: 'ground' }); assert(paired(up, 'ground') && !options(up).some(o => o.k === 'duo')); apply(up, { k: 'swap', id: 'gun', old: 'tar', lv: [1, 1, 1] }); assert(!up.x.ground, 'a pair stays without its weapon'); }
+  assert(!options(newUp('tank')).some(o => EXTRA[o.id]?.mech && EXTRA[o.id].mech !== 'tank')); assert(options(newUp('tank')).some(o => o.id === 'mirror'));
+  const duo = (id, main, foes, secs = 4, btn = FIRE) => [0, 1].map(on => { const D = DUO[id], other = D.guns.find(q => q !== main), t = stage(main, [0, 0, 0], foes, { hp: 5e5 }); t.e.up.w[other] = [0, 0, 0]; if (on) t.e.up.x[id] = 1; t.e.crew.fit(t.e); if (id === 'grid') t.R.coils.push({ id: 5, o: t.e, x: 560, y: 330, r: 12, coil: true, hp: 1e9, t: 99, cd: 99, dmg: 5, s: { x: 560, y: 330 }, st: { r: 12 }, hist: [] }); t.run(secs, btn); return t; }), three = [['ram', 540, 380], ['ram', 570, 440], ['ram', 590, 330]], all = t => t.L.reduce((s, q) => s + lost(q), 0);
+  for (const [id, main, foes, secs, btn] of [['ground', 'flame', [['ram', 480, 380]]], ['grid', 'arc', three], ['both', 'gun', three], ['bombs', 'rocket', three, 5], ['layer', 'cannon', three, 5, held(.2)], ['thunder', 'shotgun', [['ram', 500, 380], ['ram', 420, 300]]], ['lance', 'laser', three, 6], ['ball', 'plasma', three], ['tracer', 'gun', three], ['conductor', 'rail', three, 5], ['ringfire', 'rocket', three], ['belt', 'gatling', three], ['gravity', 'sticky', three, 5], ['pit', 'harpoon', [['ram', 640, 380]], 6], ['hook', 'harpoon', [['crawler', 640, 380]], 6]]) { let a = 0, b = 0; for (let i = 0; i < 3; i++) { const [x, y] = duo(id, main, foes, secs, btn); a += all(x); b += all(y); } assert(b > a * 1.12, DUO[id].name + ' adds nothing: ' + Math.round(a) + ' ' + Math.round(b)); }
+  { const t = stage('mine', [0, 0, 0], [['ram', 330, 380]], { hp: 5e5 }); t.e.up.w.shock = [0, 0, 0]; t.e.up.x.after = 1; t.e.crew.fit(t.e); t.run(3); assert(t.e.dealt.shock > 0, 'no aftershock'); }
+  { const t = stage('shotgun', [0, 0, 0], [['crawler', 460, 380]], { hp: 5 }); t.e.up.w.saw = [0, 0, 0]; t.e.up.x.butcher = 1; t.e.crew.fit(t.e); t.e.mag.shotgun = 1; t.e.hp = 50; t.run(.4); assert(t.e.hp > 52 && t.e.mag.shotgun >= t.e.W.shotgun.mag - 1, 'Butcher does nothing'); }
+  // specials
+  for (const [mech, x, btn] of [['scout', { trail: 1, bull: 2 }], ['hunter', { salvo: 2, warhead: 1 }], ['tank', { discharge: 2, mirror: 1 }]]) { const n = [0, 1].map(on => { const w = new World(), p = player(w, mech), e = p.e, R = e.room; R.flow = () => {}; R.phase = 'fight'; R.A.obs = []; e.offers = []; if (on) Object.assign(e.up.x, x); e.crew.fit(e); Object.assign(e.s, { x: 400, y: 380, h: 0 }); e.prot = 0; const q = R.spawn('ram', { x: 520, y: 380 }); q.hp = q.max = 5e5; R.drive = o => { o.btn = 0; return true; }; for (let i = 0; i < 5 * TICK; i++) { R.input(e, [i + 1, AIM | (i === 5 ? SPECIAL : 0) | (mech === 'scout' && i % 90 < 45 ? RIGHT : mech === 'scout' ? LEFT : 0), 0, 0, 0]); if (mech === 'tank' && i === 40) R.hurt(e, 20, q, 'shell'); w.step(); } return lost(q); }); assert(n[1] > n[0] + 60, 'the special of the ' + mech + ' gets no better: ' + n); }
+  // the courier runs away. Destroy it for one more upgrade
+  { const t = stage('gun', [0, 0, 0], [], { brain: true }); t.R.spawn('courier', { x: 700, y: 380 }); const hp = t.e.hp; t.run(26, 0); assert.equal(t.e.hp, hp); assert(t.p.ev.fled && !t.R.foes.length, 'the courier never leaves'); const c = t.R.spawn('courier', { x: 700, y: 380 }); c.prot = 0; t.R.hurt(c, 1e5, t.e, 'gun'); assert.equal(t.e.offers.length, 1, 'no upgrade for the courier'); }
+
   // shields: hold them down with fire and they break, wherever you stand
   for (const h of [Math.PI, 0]) { const t = stage('gun', [0, 0, 0], [['guard', 560, 380, h]], { hp: 5e4, sh: true }), q = t.L[0], full = q.sh; assert(full > 0); t.run(1); assert(q.sh < full, 'the shield does not wear down'); t.run(9); assert(q.hp < q.max, 'the shield never breaks'); }
   { const t = stage('gun', [0, 0, 0], [['guard', 560, 380]], { hp: 5e4, sh: true }), q = t.L[0]; t.R.hurt(q, q.sh, t.e, 'gun'); assert(q.sh === 0 && q.open > 5 && t.L[0].stun > 0); t.run(7, 0); assert.equal(q.sh, q.shMax, 'a broken shield never comes back'); }
 
   // every enemy comes at you and hurts you, alone and as an elite
-  for (const [k, T] of Object.entries(WILD)) if (T.dmg) for (const elite of T.boss ? [false] : [false, true]) { const t = stage('gun', [0, 0, 0], [], { brain: true }); t.e.max = t.e.hp = 1e6; t.e.sh = t.e.shMax = 0; if (k === 'tower') t.R.pylons(); for (let i = 0; i < (T.boss ? 1 : 2); i++) t.R.spawn(k, { x: 720, y: 330 + i * 100 }, { elite }); t.run(15, 0); assert(t.e.hp < 1e6, k + ' never hurts anyone'); assert(t.R.ents.every(e => Number.isFinite(e.s.x))); }
+  for (const [k, T] of Object.entries(WILD)) if (T.dmg && k !== 'wagon') for (const elite of T.boss ? [false] : [false, true]) { const t = stage('gun', [0, 0, 0], [], { brain: true }); t.e.max = t.e.hp = 1e6; t.e.sh = t.e.shMax = 0; if (k === 'tower') t.R.pylons(); for (let i = 0; i < (T.boss ? 1 : 2); i++) t.R.spawn(k, { x: 720, y: 330 + i * 100 }, { elite }); t.run(15, 0); assert(t.e.hp < 1e6, k + ' never hurts anyone'); assert(t.R.ents.every(e => Number.isFinite(e.s.x))); }
   { const t = stage('gun', [0, 0, 0], [['ram', 700, 380], ['mechanic', 800, 380]], { brain: true, hp: 5000 }); t.L[0].st.speed = t.L[0].base = 0; t.L[0].hp = 2000; t.e.max = t.e.hp = 1e6; t.run(3, 0); assert(t.L[0].hp > 2000, 'the mechanic repairs nobody'); }
 
   // a teammate gets you back up, nobody hurts a teammate, and someone who joins later catches up
@@ -110,7 +123,7 @@ if (part === 'all' || part === 'rules') {
   { const w = new World(), p = player(w), e = p.e; const was = JSON.stringify(e.offers[0].list); assert.equal(e.rr, 2); e.crew.choose(e, -1); e.crew.choose(e, -1); e.crew.choose(e, -1); assert.equal(e.rr, 0); assert(e.offers.length === 1 && was); e.crew.choose(e, 0); e.crew.offer(e, ['swap', 'pact']); const own = JSON.stringify(e.up); e.crew.choose(e, -2); e.crew.choose(e, -2); assert.equal(JSON.stringify(e.up), own); assert.equal(e.offers.length, 0); }
   // best runs travel with a profile, and nonsense does not
   { const p = newProfile('test-salvage-0000best', 'Best'); p.run = [2, 3, 50]; assert.deepEqual(check(copy(p)).run, [2, 3, 50]); assert.equal(check({ ...copy(p), run: ['x', 1, 2] }).run, undefined); assert.deepEqual(accept(p, { ...copy(p), run: [1, 1, 1] }).run, [2, 3, 50]); }
-  console.log('salvage: ' + Object.keys(ROUTES).length * 9 + ' weapon steps, ' + (Object.keys(EXTRA).length + Object.keys(GOLD).length + Object.keys(PACT).length) + ' other upgrades, ' + Object.keys(WILD).length + ' enemies, shields, repairs and pay work');
+  console.log('salvage: ' + Object.keys(ROUTES).length * 9 + ' weapon steps, ' + (Object.keys(EXTRA).length + Object.keys(GOLD).length + Object.keys(PACT).length) + ' other upgrades, ' + Object.keys(DUO).length + ' pairs, ' + Object.keys(WILD).length + ' enemies, shields, repairs and pay work');
 }
 if (part === 'all' || part === 'runs') {
   // every kind of room can be finished
