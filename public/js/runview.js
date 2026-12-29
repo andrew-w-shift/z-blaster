@@ -96,6 +96,7 @@ export const RunView = {
       case 'mad': if (e) { this.say(e.info.name + ' is on its own now', 'It is faster and hits more often', '#ff7a4a', 2.2); e.mad = true; ring(e.x, e.y, 20, 190, '#ff3a20', .8, 3); this.juice.jolt(.4); play('boom', .8, pan(e.x), .5); play('gate', .7, 0, .6); } return true;
       case 'spare': if (e) { ring(e.x, e.y, 20, 240, '#8dff86', .7, 3); fx.flash(e.x, 60, e.y, '#8dff86', 20000, .5); play('level', .8); if (e.id === this.id) this.say('Spare mech used', '', '#8dff86', 1.8); } return true;
       case 'turn': case 'g': { const b = this.shots.find(b => b.id === v[1]); if (b) { const S = Math.hypot(b.vx, b.vy), lead = b.o === this.id ? Math.max(0, this.head - this.rt) * .025 : 0; b.stop = 0; b.vx = Math.cos(v[4]) * S; b.vy = Math.sin(v[4]) * S; b.ex = v[2] + b.vx * lead - b.x; b.ey = v[3] + b.vy * lead - b.y; if (v[0] === 'turn') { b.left = Math.max(b.left, 300); fx.sparks(v[2], 26, v[3], 2, '#ffe0a8', 120, 4); } } return true; }
+      case 'squad': this.say(v[1], '', '#ffb35a', 1.7); return true;
       case 'horn': this.horns.push({ g: GATES[v[1]], t: 1.3 }); play('gate', .45, pan(GATES[v[1]].x), .8); return true;
       case 'fix': if (e) { e.fl &= ~32; ring(e.x, e.y, 14, 60, '#5dea6a'); ring(e.x, e.y, 14, 90, '#5dea6a', .75); play('pick', .8, pan(e.x)); } return true;
       case 'bite': if (e) { e.lunge = .2; play('saw', .18, pan(e.x)); } return true;

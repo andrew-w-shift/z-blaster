@@ -59,6 +59,7 @@ A second way to play, alone or with up to three others. Press **Salvage Run** in
 - You start by choosing one of three weapons and can carry three. All 17 weapons can turn up. Each has three routes of three steps, and the last step changes how the weapon works.
 - Certain weapons work together. Take two steps in both weapons of a pair and a card can turn up that combines them. There are 17 pairs.
 - Every sector is a different place: a foundry, a cold store, a scrapyard, a power station or a firing range. Each has a danger of its own that is shown before it strikes and hurts enemies as well as you. Rooms come in nine layouts, and each place has walls and pillars of its own.
+- Enemies often arrive as a squad: a stampede of rams, an ambush from every side, a battery of mortars behind shields, or a convoy with a courier worth an upgrade. There are 12 squads.
 - From sector 2 on every boss is fitted with something extra, such as mortars, burning oil or a crawler nest. You can see it on its roof.
 - Behind some gates waits a rival, a mech with two weapons that steps out of the way of your shots. From sector 4 on there are two bosses at once.
 - A weapon with two finished routes can take its final form, which goes a long way past what the weapon normally does. Each of the 17 weapons has two, and you can take one of them.

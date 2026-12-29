@@ -201,7 +201,7 @@ export const MORE = { ...EXTRA, ...GOLD, ...PACT, ...DUO, ...APEX }; // everythi
 export const newUp = (mech = '') => ({ m: mech, w: { gun: [0, 0, 0] }, x: {} });
 export const speedOf = up => (1 + .08 * (up?.x.speed || 0)) * (up?.x.weight ? .85 : 1);
 export const might = up => (1 + .15 * (up?.x.power || 0)) * (up?.x.glass ? 1.6 : 1);
-const EVEN = { harpoon: 2.3, shock: 1.9, flame: 1.35, arc: 1.25, sticky: 1.4, rocket: 1.3, gun: 1.2, mine: 1.3, rail: 1.35, laser: 1.15, tar: 1.4, coil: 1.35 }; // so that every weapon is worth picking here
+const EVEN = { harpoon: 2.3, shock: 1.9, flame: 1.35, arc: 1.25, sticky: 1.4, rocket: 1.3, gun: 1.2, mine: 1.69, rail: 1.35, laser: 1.15, tar: 1.82, coil: 1.35, saw: 1.3 }; // so that every weapon is worth picking here
 const LOBS = { shot: 1, lob: 1, blade: 1, mine: 1 };
 
 // Your own version of a weapon, with everything you picked for it.
@@ -299,6 +299,13 @@ export const PLACES = {
 export const ventsOf = salt => { const L = []; for (let i = 0; i < 6; i++) { const a = Math.sin(salt * 12.9898 + i * 78.233) * 43758.5453, b = Math.sin(salt * 39.346 + i * 11.135) * 24634.6345; L.push([Math.round(200 + (i % 3) * 400 + (a - Math.floor(a) - .5) * 220), Math.round(210 + (i > 2) * 340 + (b - Math.floor(b) - .5) * 190)]); } return L; }; // where the vents of a foundry are
 export const ARMS = { gatling: 'a gatling gun', shotgun: 'a shotgun', cannon: 'a grenade launcher', rail: 'a railgun', plasma: 'a plasma gun' }, NAMES = ['Dutch', 'Marlow', 'Pike', 'Tully', 'Bram', 'Odell', 'Hatch', 'Roscoe']; // what a rival can carry, and who they are
 export const BOMB_R = 105, OPEN = 6, ELITE = 1.4;  // reach of a bomb carrier, seconds a broken shield stays down, size of an elite
+// Enemies that come in together. of: the kinds and how often, by: which gates they use, from: the first room it can be in, counted from the start
+export const SQUADS = {
+  flood: { name: 'Crawlers from every side', of: { crawler: 1 }, by: 'all', from: 2 }, bombs: { name: 'Bombing run', of: { bomber: 3, crawler: 2 }, by: 'two', from: 3 }, ambush: { name: 'Ambush', of: { jumper: 1 }, by: 'all', from: 4 },
+  line: { name: 'Firing line', of: { gunner: 3, guard: 1 }, by: 'one', from: 5 }, convoy: { name: 'Convoy. Get the courier', of: { gunner: 2, guard: 1, crawler: 2 }, lead: 'courier', by: 'one', from: 5 }, swarm: { name: 'Swarm', of: { wasp: 1 }, by: 'all', from: 6 },
+  stampede: { name: 'Stampede', of: { ram: 2, roller: 1, crawler: 1 }, by: 'one', from: 6 }, fire: { name: 'Fire crew', of: { burner: 1, crawler: 2 }, by: 'two', from: 7 }, battery: { name: 'Battery', of: { mortar: 3, guard: 1, mechanic: 1 }, by: 'one', from: 9 },
+  nest: { name: 'Sharpshooters', of: { sniper: 2, layer: 1 }, by: 'two', from: 10 }, racers: { name: 'Racers', of: { crawler: 3, roller: 1 }, lead: 'booster', by: 'two', from: 11 }, wall: { name: 'Steel wall', of: { guard: 2, flak: 1 }, lead: 'mechanic', by: 'one', from: 12 }
+};
 export const tough = (sector, room) => (1 + .11 * (room - 1)) * 2.1 ** (sector - 1) * 1.3 ** Math.max(0, sector - 3), mean = (sector, room) => (1 + .04 * (room - 1)) * 1.32 ** (sector - 1) * 1.12 ** Math.max(0, sector - 3);
 export const budget = (sector, room, crew) => (8 + 9 * room + 34 * (sector - 1)) * [1, 1, 1.8, 2.6, 3.3][crew], MOST = 48; // MOST: enemies in the room at the same time
 
