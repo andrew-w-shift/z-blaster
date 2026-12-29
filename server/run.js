@@ -51,7 +51,7 @@ export class Run {
     apply(e.up, o); e.rl = 0; const x = e.up.x, more = (n, heal = n) => { e.max = Math.max(20, Math.round(e.max + n)); if (!e.down) e.hp = Math.max(1, Math.min(e.max, e.hp + Math.max(0, heal))); };
     if (o.id === 'armor' && o.k === 'extra') more(25); if (o.id === 'shield' && o.k === 'extra' && !x.core) { e.shMax += 15; e.sh = Math.min(e.shMax, e.sh + 15); }
     if (o.k === 'pact') { if (o.id === 'weight') more(90); if (o.id === 'glass') more(-e.max / 3, 0); if (o.id === 'core') e.shMax = e.sh = 0; }
-    this.fit(e); if (e.up.w[o.id]) e.mag[o.id] = e.W[o.id].mag; e.room.ev.push(['U', e.id, e.up, o.k === 'gold' || o.k === 'duo' || o.k === 'apex' || o.k === 'route' && o.n > 2 ? 1 : 0]); if (e.book) { const n = note(e.book, e.up); if (n) { e.news.n += n; e.unsaved = true; } this.goals(e, 'pick'); }
+    this.fit(e); const g = APEX[o.id]?.gun || o.id; if (e.up.w[g]) e.mag[g] = e.W[g].mag; e.room.ev.push(['U', e.id, e.up, o.k === 'gold' || o.k === 'duo' || o.k === 'apex' || o.k === 'route' && o.n > 2 ? 1 : 0]); if (e.book) { const n = note(e.book, e.up); if (n) { e.news.n += n; e.unsaved = true; } this.goals(e, 'pick'); }
   }
   // On to the next room. side: the gate everyone comes through
   next(kind, side) {
@@ -250,7 +250,8 @@ export class RunRoom extends Room {
   sow(e, D, dmg, n) { for (let i = 0; i < n; i++) { const own = this.mines.filter(q => q.o === e); if (own.length >= (D.most || 6)) this.unmine(own[0]); const a = e.s.h + Math.PI + (n > 1 ? (i / (n - 1) - .5) * 2.6 : 0), p = { x: e.s.x + Math.cos(a) * (e.st.r + 14 + (n > 2 ? 16 : 0)), y: e.s.y + Math.sin(a) * (e.st.r + 14 + (n > 2 ? 16 : 0)) }; pushOut(this.A, p, 10); const m = { id: this.nid++, x: r1(p.x), y: r1(p.y), o: e, dmg, t: 0, T: D, splash: D.splash }; this.mines.push(m); this.ev.push(['m', m.id, m.x, m.y, e.id]); } }
   boom() {
     for (const m of [...this.mines]) {
-      m.t += DT; if (m.t > 60 || !this.ents.includes(m.o)) { this.unmine(m); continue; } if (m.set) { if ((m.set -= DT) > 0) continue; } else { if (m.t < .6 || !this.foes.some(e => far(e.s, m) < e.st.r + 24)) continue; if (m.T.gulp) { m.set = .4; this.gulp(m.x, m.y, m.T.gulp); continue; } }
+      m.t += DT; if (m.t > 60 || !this.ents.includes(m.o)) { this.unmine(m); continue; }
+      if (m.o.P?.alt_mine && m.t > .5 && !m.set) { if (this.tick % 10 === m.id % 10 || !m.prey || m.prey.dead) m.prey = this.foes.filter(q => far(q.s, m) < 460).sort((a, b) => far(a.s, m) - far(b.s, m))[0]; const q = m.prey, d = q && far(q.s, m); if (q && d > 6) { m.x += (q.s.x - m.x) / d * 165 * DT; m.y += (q.s.y - m.y) / d * 165 * DT; pushOut(this.A, m, 8); if (this.tick % 4 === m.id % 4) this.ev.push(['mv', m.id, Math.round(m.x), Math.round(m.y)]); } } if (m.set) { if ((m.set -= DT) > 0) continue; } else { if (m.t < .6 || !this.foes.some(e => far(e.s, m) < e.st.r + 24)) continue; if (m.T.gulp) { m.set = .4; this.gulp(m.x, m.y, m.T.gulp); continue; } }
       this.unmine(m); this.blast(m.x, m.y, m.splash, m.dmg, m.o, 'mine'); this.landed({ T: m.T, o: m.o, dmg: m.dmg, splash: m.splash, w: 'mine' }, m.x, m.y, null); if (m.o.P?.after) this.surge(m.x, m.y, m.o.W.shock.range * .8, m.o.W.shock.dmg * .6, m.o);
     }
   }

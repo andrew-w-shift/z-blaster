@@ -158,7 +158,8 @@ export const DUO = {
 };
 export const paired = (up, id) => !!up.x[id] && DUO[id].guns.every(q => up.w[q]);
 
-// Final forms. Each needs a weapon with two finished routes, and works for as long as you carry it.
+// Final forms. Each needs a weapon with two finished routes, and works for as long as you carry it. There are two for every weapon,
+// and you can only have one of them. The first adds something of its own (server/run.js), the second changes the weapon itself: fn.
 export const APEX = {
   top_saw: { name: 'Sawmill', gun: 'saw', text: 'Six more blades fly around you in a wide ring, whatever weapon you are using.' }, top_gun: { name: 'Bullet storm', gun: 'gun', text: 'Every enemy destroyed by your bullets bursts into ten more bullets.' },
   top_shotgun: { name: 'Full circle', gun: 'shotgun', text: 'Every shot also fires 24 pellets in all directions.' }, top_cannon: { name: 'Barrage', gun: 'cannon', text: 'Six more explosions follow wherever a grenade lands.' },
@@ -168,7 +169,24 @@ export const APEX = {
   top_rail: { name: 'Executioner', gun: 'rail', text: 'Every hit explodes, and destroys anything below 40% health at once. Bosses take 60% more instead.' }, top_plasma: { name: 'Small sun', gun: 'plasma', text: 'A small sun circles around you and burns everything it touches.' },
   top_harpoon: { name: 'Whaler', gun: 'harpoon', text: 'Every shot also spears the six enemies nearest to you.' }, top_tar: { name: 'Volcano', gun: 'tar', text: 'Every two seconds your puddles erupt and throw burning tar around.' },
   top_mine: { name: 'Chain reaction', gun: 'mine', text: 'Every enemy you destroy, with any weapon, leaves a mine behind.' }, top_shock: { name: 'Aftershocks', gun: 'shock', text: 'Every enemy it hits sends out a smaller shockwave of its own.' },
-  top_coil: { name: 'Human coil', gun: 'coil', text: 'You are a coil too: lightning strikes the six enemies nearest to you all the time.' }
+  top_coil: { name: 'Human coil', gun: 'coil', text: 'You are a coil too: lightning strikes the six enemies nearest to you all the time.' },
+  alt_saw: { name: 'Buzzsaw', gun: 'saw', text: 'Cuts all around you, reaches much farther and is almost twice as fast. A thrown saw becomes four.', fn: D => { D.cd *= .55; if (D.kind === 'blade') { D.n = 4; D.fan = 1.1; D.range *= 1.2; } else { D.cone = Math.PI; D.range *= 1.4; } } },
+  alt_gun: { name: 'Elephant gun', gun: 'gun', text: 'Fires more slowly, but every bullet hits four times as hard and goes through everyone.', fn: D => { D.cd *= 1.8; D.dmg *= 4; D.pierce = 99; D.r = 10; D.fat = 2.6; } },
+  alt_shotgun: { name: 'Slug', gun: 'shotgun', text: 'All pellets become one huge slug. It flies more than twice as far, hits as hard as all of them and goes through everyone.', fn: D => { D.dmg *= D.n * 1.1; D.n = 1; D.fan = 0; D.range *= 2.4; D.pierce = 99; D.r = 14; D.fat = 4; } },
+  alt_cannon: { name: 'Big one', gun: 'cannon', text: 'Grenades hit two and a half times as hard, and their explosions are almost twice as big.', fn: D => { D.dmg *= 2.5; D.splash *= 1.8; } },
+  alt_flame: { name: 'Blue flame', gun: 'flame', text: 'Burns more than twice as hot and reaches a third farther.', fn: D => { D.dmg *= 2.3; D.range *= 1.35; D.burn = Math.max(D.burn || 0, 24); D.blue = true; } },
+  alt_arc: { name: 'High tension', gun: 'arc', text: 'Reaches half as far again, hits twice as hard and stuns everyone it touches.', fn: D => { D.dmg *= 2; D.range *= 1.5; D.stun = .35; } },
+  alt_gatling: { name: 'Hot lead', gun: 'gatling', text: 'Bullets hit twice as hard, fly straighter and set enemies on fire.', fn: D => { D.dmg *= 2; D.spread *= .4; D.burn = 22; D.fat = 1.8; } },
+  alt_rocket: { name: 'Conveyor belt', gun: 'rocket', text: 'Fires twice as fast and never reloads.', fn: D => { D.mag = 0; D.cd *= D.nuke ? 1.8 : .5; } },
+  alt_laser: { name: 'Searchlight', gun: 'laser', text: 'Bolts are three times as wide, hit 40% harder and go through everyone.', fn: D => { D.dmg *= 1.4; D.r = 16; D.pierce = 99; D.fat = 3; } },
+  alt_sticky: { name: 'Satchel charge', gun: 'sticky', text: 'Bombs hit more than twice as hard and pull everyone in when they explode.', fn: D => { D.dmg *= 2.3; D.splash *= 1.35; D.gulp = 230; } },
+  alt_rail: { name: 'Volley', gun: 'rail', text: 'Fires four more slugs with every shot.', fn: D => { more(D, 4, .07); D.dmg *= .8; } },
+  alt_plasma: { name: 'Overflow', gun: 'plasma', text: 'Fires two and a half times as fast, with three times the magazine.', fn: D => { D.cd *= .4; D.mag *= 3; } },
+  alt_harpoon: { name: 'Power winch', gun: 'harpoon', text: 'Loads and fires twice as fast, and hits more than twice as hard.', fn: D => { D.cd *= .5; D.rl *= .5; D.dmg *= 2.2; } },
+  alt_tar: { name: 'Black lake', gun: 'tar', text: 'Puddles are much bigger, last twice as long, and hurt everyone who stands in them.', fn: D => { D.pool *= 1.7; D.time *= 2; D.most += 3; D.sting = Math.max(D.sting || 0, 22); D.dmg *= 2; } },
+  alt_mine: { name: 'Crawling mines', gun: 'mine', text: 'Your mines have legs. They run to the nearest enemy and explode.' },
+  alt_shock: { name: 'Earthquake', gun: 'shock', text: 'Reaches half as far again, hits 70% harder and stuns everyone.', fn: D => { D.range *= 1.5; D.dmg *= 1.7; D.stun = Math.max(D.stun || 0, 1.5); } },
+  alt_coil: { name: 'Power plant', gun: 'coil', text: 'Coils zap more than twice as often and reach much farther. You can have one more.', fn: D => { D.every *= .42; D.range *= 1.4; D.most++; } }
 };
 export const crowned = (up, id) => !!up.x[id] && !!up.w[APEX[id].gun], ripe = w => !!w && w.slice(0, 3).filter(n => n > 2).length > 1;
 
@@ -189,7 +207,7 @@ const LOBS = { shot: 1, lob: 1, blade: 1, mine: 1 };
 // Your own version of a weapon, with everything you picked for it.
 export function tune(id, up) {
   const D = { ...WEAPONS[id] }, x = up.x, w = up.w[id] || []; if (id === 'harpoon') D.drag = 1;
-  for (let r = 0; r < 3; r++) for (let n = 0; n < (w[r] || 0); n++) ROUTES[id][r].fn[n](D);
+  for (let r = 0; r < 3; r++) for (let n = 0; n < (w[r] || 0); n++) ROUTES[id][r].fn[n](D); if (x['alt_' + id]) APEX['alt_' + id].fn?.(D);
   D.dmg *= (EVEN[id] || 1) * might(up) * 1.2 ** (w[3] || 0); if (D.rl) D.rl *= .85 ** (x.reload || 0); D.cd *= .89 ** (x.rate || 0); if (D.every) D.every *= .89 ** (x.rate || 0);
   if (x.twin) { if (LOBS[D.kind]) { more(D, x.twin, { rocket: .13, sticky: .17, cannon: .2, tar: .35, harpoon: .16, saw: .5 }[id] || .06); if (id !== 'shotgun') D.dmg *= .82 ** x.twin; } else D.dmg *= 1.35 ** x.twin; }
   if (x.heat) { D.cd *= .71; if (D.rl) D.rl *= 1.5; } const k = 1 + .18 * (x.wide || 0); if (D.splash) D.splash *= k; if (D.pool) D.pool *= k; if (D.patch) D.patch *= k; if (id === 'shock') D.range *= k; return D;
@@ -206,7 +224,7 @@ export function options(up) {
   for (const [id, E] of Object.entries(EXTRA)) { const n = up.x[id] || 0; if (n < E.max && (!E.mech || E.mech === up.m)) L.push({ k: 'extra', id, n: n + 1, v: E.rare ? .4 : n ? .75 : .5, top: !!E.rare }); }
   for (const [id, G] of Object.entries(GOLD)) if (!up.x[id] && G.needs.every(q => up.x[q])) L.push({ k: 'gold', id, n: 1, v: 3, top: true });
   for (const [id, D] of Object.entries(DUO)) if (!up.x[id] && D.guns.every(q => up.w[q]?.reduce((a, b) => a + b, 0) > 1)) L.push({ k: 'duo', id, n: 1, v: 4, top: true });
-  for (const [id, A] of Object.entries(APEX)) if (!up.x[id] && ripe(up.w[A.gun])) L.push({ k: 'apex', id, n: 1, v: 6, top: true }); return L;
+  for (const [id, A] of Object.entries(APEX)) if (!up.x['top_' + A.gun] && !up.x['alt_' + A.gun] && ripe(up.w[A.gun])) L.push({ k: 'apex', id, n: 1, v: 6, top: true }); return L;
 }
 export function apply(up, o) {
   if (o.k === 'swap') { up.w = Object.fromEntries(Object.entries(up.w).map(([id, w]) => id === o.old ? [o.id, [...o.lv]] : [id, w])); for (const id in DUO) if (up.x[id] && !paired(up, id)) delete up.x[id]; for (const id in APEX) if (up.x[id] && !crowned(up, id)) delete up.x[id]; return; }
@@ -220,7 +238,7 @@ export function deal(up, type = '', n = 3, rnd = Math.random) {
   if (type === 'bench') { // two steps at once for a weapon you carry
     const R = own.flatMap(id => [0, 1, 2].filter(r => up.w[id][r] < 2).map(r => ({ k: 'route', id, r, n: up.w[id][r] + 2, two: 1 }))), M = own.flatMap(id => [0, 1, 2].filter(r => up.w[id][r] === 2).map(r => ({ k: 'route', id, r, n: 3 }))); while (out.length < n && (R.length || M.length)) out.push(pick(R.length ? R : M)); for (const id of own) if (out.length < n) out.push({ k: 'route', id, r: 3, n: (up.w[id][3] || 0) + 2, two: 1 }); return out;
   }
-  let L = options(up); if (type === 'gun') L = L.filter(o => o.k === 'weapon'); const take = P => { let t = rnd() * P.reduce((s, o) => s + o.v, 0), o = P[P.length - 1]; for (const q of P) if ((t -= q.v) <= 0) { o = q; break; } out.push(o); L = L.filter(q => q !== o); };
+  let L = options(up); if (type === 'gun') L = L.filter(o => o.k === 'weapon'); const take = P => { let t = rnd() * P.reduce((s, o) => s + o.v, 0), o = P[P.length - 1]; for (const q of P) if ((t -= q.v) <= 0) { o = q; break; } out.push(o); L = L.filter(q => q !== o); const two = o.k === 'apex' && L.find(q => q.k === 'apex' && APEX[q.id].gun === APEX[o.id].gun); if (two) { L = L.filter(q => q !== two); if (out.length >= n && n > 1) out.shift(); if (out.length < n) out.push(two); } }; // both final forms of a weapon come together
   if (type === 'gold') while (out.length < n && L.some(o => o.top)) take(L.filter(o => o.top)); const guns = L.filter(o => o.k === 'weapon'); if (type !== 'gold' && guns.length && steps(up) > 1) take(guns); // weapons come up until your hands are full
   const own2 = L.filter(o => o.k === 'route' && o.r < 3); if (type === '' && n > 2 && own2.length && rnd() < .35) take(own2); // a third of the time one card is certain to be for a weapon you carry
   while (out.length < n && L.length) take(L.filter(o => o.k !== 'weapon').length ? L.filter(o => o.k !== 'weapon') : L); return out.map(({ v, top, ...o }) => o);

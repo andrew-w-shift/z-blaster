@@ -1,5 +1,5 @@
 // Every number that shapes the game lives here. Server and browser both load this file.
-export const VERSION = 15;                        // raise this when a change would stop older copies of the game from playing together
+export const VERSION = 16;                        // raise this when a change would stop older copies of the game from playing together
 export const TICK = 40, DT = 1 / TICK, SNAP_EVERY = 2;
 export const W = 1200, H = 760, GATE = 34;       // arena size, half-width of a gate plate
 export const GRID = 3, ROOM_MAX = 8;             // each division is a 3 x 3 block of arenas

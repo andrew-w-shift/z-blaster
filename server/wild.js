@@ -129,8 +129,8 @@ const MIND = {
   },
   // Stands in the middle behind a shield that four generators keep up, and sweeps the room with beams.
   tower(o) {
-    const { R, e, B, s, face } = o, wild = e.hp < e.max * .5; e.btn = 0; if (!B.on) { B.on = 1; B.dir = 1; B.turn = 7; B.warm = 2; B.next = 5; }
-    const live = R.foes.some(q => q.kind === 'pylon'); if (live) { e.shield = 1; e.beams = B.warm > 0 ? 0 : wild ? 3 : 2; if (B.warm > 0) { B.warm -= DT; return true; } if ((B.turn -= DT) <= 0) { B.dir = -B.dir; B.turn = rand(6, 9); B.warm = .9; R.ev.push(['ready', e.id]); return true; } s.h = wrap(s.h + B.dir * (wild ? .5 : .4) * DT); beams(R, e, e.beams); if ((B.next -= DT) <= 0) { B.next = wild ? 7 : 9; if (R.foes.length < 16) R.wave(R.pack(4 + R.crew.length * 2 + R.run.sector * 2)); } B.down = 9; return true; }
+    const { R, e, B, s, face } = o, wild = e.hp < e.max * .5; e.btn = 0; if (!B.on) { B.on = 1; B.dir = 1; B.turn = 8.6; B.warm = 2; B.next = 5; }
+    const live = R.foes.some(q => q.kind === 'pylon'); if (live) { e.shield = 1; e.beams = B.warm > 0 ? 0 : wild ? 3 : 2; if (B.warm > 0) { B.warm -= DT; return true; } if ((B.turn -= DT) <= 0) { B.dir = -B.dir; B.turn = rand(8.4, 11); B.warm = .9; R.ev.push(['ready', e.id]); return true; } s.h = wrap(s.h + B.dir * (wild ? .5 : .4) * DT); beams(R, e, e.beams); if ((B.next -= DT) <= 0) { B.next = wild ? 7 : 9; if (R.foes.length < 16) R.wave(R.pack(4 + R.crew.length * 2 + R.run.sector * 2)); } B.down = 9; return true; }
     if (e.shield > 0) { e.shield = 0; e.beams = 0; e.stun = 0; B.rings = 2; R.ev.push(['opened', e.id]); } B.down -= DT; if ((B.rings -= DT) <= 0) { B.rings = wild ? 1.5 : 2.1; R.scatter(e, 'spike', s.x, s.y, wild ? 22 : 16, { a0: face, dmg: e.hit * .9 }); } if (B.down <= 0) { R.pylons(); B.warm = 2; } return true;
   },
   // Digs under the floor, comes up beneath someone and stays up for a while.

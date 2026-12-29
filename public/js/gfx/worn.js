@@ -23,6 +23,6 @@ const PART = {
 };
 // Which of them belong on this mech. Returns [name, how to build it] for each
 export function dress(mech, up) {
-  const A = SPOT[mech === 'rival' ? 'hunter' : mech], x = up?.x; if (!A || !x) return []; const put = (id, n) => { const [at, both, fn] = PART[id], [px, py, pz] = A[at]; return [mech + id + n, b => { const f = () => b.at([px, py, pz], null, A.k, () => fn(b, n)); both ? b.mirror(f) : f(); }]; }, L = [], top = Object.keys(x).filter(q => q.startsWith('top_') && x[q]).length;
+  const A = SPOT[mech === 'rival' ? 'hunter' : mech], x = up?.x; if (!A || !x) return []; const put = (id, n) => { const [at, both, fn] = PART[id], [px, py, pz] = A[at]; return [mech + id + n, b => { const f = () => b.at([px, py, pz], null, A.k, () => fn(b, n)); both ? b.mirror(f) : f(); }]; }, L = [], top = Object.keys(x).filter(q => /^(top|alt)_/.test(q) && x[q]).length;
   if (x.armor) L.push(put('armor', x.armor)); if (x.armor > 3 || x.bull) L.push(put('ram', x.armor || 1)); if (x.porcupine) L.push(put('porcupine', 1)); else if (x.thorn) L.push(put('thorn', x.thorn)); for (const id of ['rack', 'mortar', 'power', 'burn', 'cold', 'shield']) if (x[id]) L.push(put(id, x[id])); if (x.static) L.push(put('static', x.static + (x.dynamo ? 2 : 0))); if (top) L.push(put('apex', top)); return L;
 }
