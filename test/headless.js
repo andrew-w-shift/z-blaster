@@ -67,6 +67,8 @@ if (want('profile')) { // crates have to be broken, a destroyed mech drops every
     for (const [pick, div] of [[3, 3], [undefined, 3], [5, 3], [-1, 3], ['0', 3], [2, 2]]) { const e = go(pick); assert.equal(e.div, div, 'picked ' + pick); assert.equal(e.max, armorHp('scout', div === 3 ? 9 : Math.min(9, gearCap(div)))); e.room.remove(e); } console.log('lower divisions: upgrades limited to ' + DIVISIONS.map((_, d) => gearCap(d)).join(', '));
   }
   { // bots carry the tag BOT, and players cannot
+    { const { further } = await import('../public/shared/profile.js'), file = newProfile('a'.repeat(32), 'Ada'), copy = { ...file, time: 500, kills: 9 }; // the file stopped being saved: the browser's copy counts
+      assert.equal(further(file, copy).kills, 9); assert.equal(further(copy, file).kills, 9); assert.equal(further(file, null), file); assert.equal(further(null, copy).kills, 9); assert.equal(further(null, null), null); assert.equal(further(file, { ...copy, id: 'b'.repeat(32) }), file); assert.equal(further(file, { ...copy, credits: 1e6 }), file); }
     const { recruit } = await import('../server/bots.js'), { cleanTag, check } = await import('../public/shared/profile.js').then(async m => ({ ...await import('../public/shared/defs.js'), ...m })); for (let d = 0; d < 6; d++) assert.equal(recruit(d, new Set()).tag, 'BOT'); const p = newProfile('test-fake-0123456789', 'Fake'); p.tag = 'BOT'; assert.equal(check(p).tag, ''); p.tag = 'ABC'; assert.equal(check(p).tag, 'ABC'); if (cleanTag) assert.equal(cleanTag('bot'), ''); console.log('tags: BOT is for bots only');
   }
   { // ranks follow the rating, also for a strong player in a lower division; nobody's bot can take loot that is set aside

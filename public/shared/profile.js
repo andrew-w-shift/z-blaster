@@ -36,6 +36,9 @@ export function check(raw) {
   if (p.best > p.kills * 24) return null; return p;                                             // rated higher than its wins allow
 }
 
+// Your progress is kept twice: in a file and in the browser. If one of them stopped being saved, the other is further along.
+export const further = (file, copy) => { const c = copy && check(copy); return c && (!file || c.id === file.id && c.time > file.time) ? c : file || null; };
+
 // What a server sends back while you play: it may add progress, but never take away what you own or give you someone else's profile.
 export function accept(old, raw) {
   const p = check(raw); if (!p || p.id !== old.id || ['earned', 'kills', 'deaths', 'crates', 'time', 'best', 'credits', 'salvaged', 'armor', 'shield'].some(k => p[k] < old[k])) return null;

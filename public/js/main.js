@@ -1,7 +1,7 @@
 // The console: hangar, server list, profile and the frame round the arena.
 import { MECHS, WEAPONS, PAINTS, MAX_UP, SP_CARRY, SP_COST, MIN_HP, DIVISIONS, DIV, divOf, gearCap, salvageOf, slots, free, upCost, power, magOf, armorHp, shieldHp, sector, FLOORS } from '../shared/defs.js';
 import { rankIcon } from './rank.js';
-import { newProfile, check, accept, bring, loseSalvage, fillCost, repairCost, clean, cleanTag, shop, STORE } from '../shared/profile.js';
+import { newProfile, check, accept, further, bring, loseSalvage, fillCost, repairCost, clean, cleanTag, shop, STORE } from '../shared/profile.js';
 import { label, ROOMS, KEEP } from '../shared/run.js';
 import { Game } from './game.js';
 import { Online, newKeys, supported } from './online.js';
@@ -20,8 +20,13 @@ let stage, hangar, art, frames, me = null, game = null, tab = 'hangar', ready = 
 
 /* ---------- your profile: kept in this browser, and in the game folder when you play on the PC that runs it ---------- */
 const HOME = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname), KEY = 'tidewreck-profile'; let hostName = '', putT, mineData = {};
-async function loadProfile() { let p = null; if (HOME) { try { const r = await (await fetch('/mine')).json(); p = r.profile; hostName = r.name; mineData = r; } catch { /* fall back to the browser's copy */ } } return p || get(KEY, null); }
-function saveProfile(now) { put(KEY, me); if (!HOME) return; clearTimeout(putT); const f = () => fetch('/mine', { method: 'PUT', body: JSON.stringify({ profile: me }), keepalive: true }).catch(() => {}); if (now) f(); else putT = setTimeout(f, 250); }
+async function loadProfile() { let p = null; if (HOME) { try { const r = await (await fetch('/mine')).json(); p = r.profile; hostName = r.name; mineData = r; } catch { /* fall back to the browser's copy */ } } const best = further(p, get(KEY, null)) || get(KEY, null); behind = HOME && best !== p; return best; }
+// keepalive lets the last save finish while the page closes. Browsers allow only 64 KB of it, and some never give that back, so ordinary saves must not use it.
+let behind = false, failed = 0; function saveProfile(now) { put(KEY, me); if (!HOME) return; clearTimeout(putT); if (now) write(true); else putT = setTimeout(write, 250); }
+async function write(last) {
+  const body = JSON.stringify({ profile: me }), send = keepalive => fetch('/mine', { method: 'PUT', body, keepalive }).then(r => { if (!r.ok) throw new Error('not saved'); return r.text(); });
+  try { await (last === true ? send(true).catch(() => send(false)) : send(false)); failed = 0; } catch { clearTimeout(putT); putT = setTimeout(write, 5000); if (++failed === 3) toast('Your progress could not be written to the save file. The game keeps trying.'); }
+}
 const putMine = o => { Object.assign(mineData, o); return fetch('/mine', { method: 'PUT', body: JSON.stringify(o) }).catch(() => {}); };
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
 function exportProfile() { const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(me)], { type: 'application/json' })), download: 'z-blaster-' + me.name.replace(/[^\w-]/g, '_') + '.json' }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
@@ -186,7 +191,7 @@ async function boot() {
   fit(); await Promise.all(['16px Michroma', '16px "Share Tech Mono"'].map(f => document.fonts.load(f))); document.documentElement.style.setProperty('--metal', `url(${metalURL()})`); $('load-logo').append(logo(560, 98)); $('join-logo').append(logo(560, 98)); $('title').append(logo(400, 70)); speaker(); $('b-pow').append(icon(), h('span')); showPower();
   const steps = [['Loading graphics', () => { stage = new Stage($('view')); stage.zoom = zoom; frames = { a: arenaFrame(), h: hangarFrame() }; $('frame').append(frames.a, frames.h); }], ['Loading materials', () => armorMaps()], ...FLOORS.map(f => ['Loading arenas', () => groundOf(f)]), ['Loading hangar', () => { hangar = new Hangar(stage); art = new Art(stage); setBits(art.bits()); }], ...Object.keys(WEAPONS).map(k => ['Loading weapons', () => art.gun(k)])];
   for (let i = 0; i < steps.length; i++) { $('load-text').textContent = steps[i][0]; $('load-bar').style.width = (i + 1) / steps.length * 100 + '%'; await new Promise(r => setTimeout(r)); steps[i][1](); }
-  hangar.set([{ mech: 'hunter', paint: 'steel', weapon: 'gun' }], 0); const raw = await loadProfile(); me = raw && check(raw); ready = true; $('load').hidden = true; connect(); if (me) begin(); else { show('join'); if (raw) $('join-err').textContent = 'Your saved profile could not be used. Start again, or load a saved copy.'; $('join-name').focus(); }
+  hangar.set([{ mech: 'hunter', paint: 'steel', weapon: 'gun' }], 0); const raw = await loadProfile(); me = raw && check(raw); if (me && behind) saveProfile(); ready = true; $('load').hidden = true; connect(); if (me) begin(); else { show('join'); if (raw) $('join-err').textContent = 'Your saved profile could not be used. Start again, or load a saved copy.'; $('join-name').focus(); }
 }
 boot().catch(e => { console.error(e); $('load-text').textContent = '3D graphics could not start. Turn on hardware acceleration in your browser settings, or use an up-to-date version of Chrome, Edge or Firefox.'; });
 window.__tw = { get game() { return game; }, get stage() { return stage; }, get me() { return me; }, get ping() { return ping; }, online: online_ };
