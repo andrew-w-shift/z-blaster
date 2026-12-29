@@ -36,7 +36,7 @@ To play without a mouse, use the arrow keys to walk and turn, and X to fire. Set
 - Higher divisions pay far more salvage and cost you more when you are destroyed: a mech pays 4 in the first division and 58 in the last. The best weapons cost thousands.
 - A bot pays a set amount for its division, multiplied by your reward level. Only crates leave loot on the ground, and anyone can pick that up.
 - Every mech has nine weapons. Five are the same for all of them, and four belong to that mech alone:
-  - **Scout:** Mines, Shotgun, Disc Launcher (saw blades that bounce off walls) and Laser.
+  - **Scout:** Mines, Shotgun, Sticky Bombs (stick to a mech and explode 2 seconds later) and Laser.
   - **Hunter:** Harpoon (drags a mech towards you), Lightning Gun, Tesla Coil (stands on the floor and zaps enemies until they destroy it) and Railgun.
   - **Tank:** Tar Thrower (slows other mechs, and the Flamethrower sets it on fire), Gatling Gun, Shockwave and Plasma Cannon.
 - Only the Saw and the Machine Gun have unlimited ammo. Ammo for everything else comes from the hangar or from crates.
@@ -50,6 +50,16 @@ To play without a mouse, use the arrow keys to walk and turn, and X to fire. Set
 - Metal plates at the edge of an arena lead to the next one.
 - The symbol next to each name shows that mech's rank, one for each division. Bots have the tag [BOT] in blue.
 - Your rating goes up when you destroy a mech and down when you are destroyed. It decides which of the six divisions you fight in. On the Arena page you can also choose a lower one, where your weapon power, magazines, armor and shield only count up to that division's limit. Bots in higher divisions have better weapons, armor and aim.
+
+## Salvage Run
+
+A second way to play, alone or with up to three others. Press **Salvage Run** in the hangar.
+
+- Clear five rooms full of enemies, then fight the boss. After that you can go home or carry on in a harder sector.
+- You start with only the Saw and the Machine Gun, whatever you own. After a room you choose one of three upgrades with the mouse or keys 1 to 3. Each weapon has two or three routes of three steps each, and the last step changes how it works.
+- The gates show what comes next. A hard fight pays more and gives two upgrades. A repair bay repairs you but gives none.
+- If you are destroyed, a teammate can repair you by standing next to you. The run ends when everyone is down.
+- You take the credits and salvage home. If the run ends, or you leave during a fight, you keep half. Your own mech, weapons and ammo are never at risk.
 
 ## Where your progress is saved
 

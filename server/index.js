@@ -60,7 +60,7 @@ class Conn {
   send(o) { this.raw(JSON.stringify(o)); }
   save() { const e = this.ent; if (!e) return; health(e); const n = Date.now(), t = Math.floor((n - this.since) / 1000); this.pilot.time += t; this.since += t * 1000; e.unsaved = false; store.score(this.pilot); this.send({ t: 'save', p: this.pilot }); } // the player keeps this
 }
-function out(c) { const e = c.ent; if (!e) return [0, 0]; const n = bank(e); c.save(); c.ent = null; e.room?.remove(e); return n; }
+function out(c) { const e = c.ent; if (!e) return [0, 0]; const n = e.crew ? e.crew.bank(e, c.pilot) : bank(e); c.save(); c.ent = null; if (e.crew) e.crew.leave(e); else e.room?.remove(e); return n; }
 
 /* ---------- messages ---------- */
 const num = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : 0;
@@ -68,9 +68,10 @@ const H = {
   enter(c, m) {
     if (c.ent) return; if (store.server.password && secret(m.w) !== store.server.password) { c.send({ t: 'refused', lock: 1, m: m.w ? 'Wrong password.' : 'This server is private. You need its password.' }); if (m.w && ++c.tries >= 5) c.ws.close(); return; } const p = check(m.p); if (!p) return c.send({ t: 'refused', m: 'This server did not accept your profile, because some of its values are not possible.' });
     for (const o of conns) if (o !== c && o.pilot?.id === p.id && o.ent) { out(o); o.send({ t: 'kicked' }); }
-    const e = world.enter({ name: p.name, tag: p.tag, mech: p.mech, rating: p.rating, paint: p.paint, arms: p.arms, armor: p.armor, shield: p.shield, special: p.special, conn: c, pilot: p }, m.d); if (!e) return c.send({ t: 'refused', m: 'All arenas in your division are full. Try again in a moment.' }); c.pilot = p; c.name = p.name; c.ent = e; c.in = true; c.since = Date.now();
+    const e = world[m.run === 1 ? 'salvage' : 'enter']({ name: p.name, tag: p.tag, mech: p.mech, rating: p.rating, paint: p.paint, arms: p.arms, armor: p.armor, shield: p.shield, special: p.special, conn: c, pilot: p }, m.d); if (!e) return c.send({ t: 'refused', m: 'All arenas in your division are full. Try again in a moment.' }); c.pilot = p; c.name = p.name; c.ent = e; c.in = true; c.since = Date.now();
   },
-  exit(c) { const e = c.ent; if (e && !e.dead && e.bt > 0) return c.send({ t: 'busy' }); c.leave(); }, // no leaving in the middle of a fight
+  choose(c, m) { const e = c.ent; if (e?.crew && Number.isInteger(m.i) && e.room.phase === 'clear') e.crew.choose(e, m.i); }, // an upgrade in a Salvage Run
+  exit(c) { const e = c.ent; if (e && !e.crew && !e.dead && e.bt > 0) return c.send({ t: 'busy' }); c.leave(); }, // no leaving in the middle of a fight
   scores(c) { if (c.open) c.send({ t: 'scores', list: store.top() }); },
   chat(c, m) { if (!c.open) return; const s = typeof m.m === 'string' ? m.m.replace(/[\p{C}]/gu, '').trim().slice(0, 140) : '', n = clean(m.n, 16) || 'Player'; if (!s || Date.now() < c.chatT) return; c.chatT = Date.now() + 700; const o = JSON.stringify({ t: 'chat', n: c.ent ? c.pilot.name : n, m: s }); for (const q of conns) if (q.open) q.raw(o); }
 };

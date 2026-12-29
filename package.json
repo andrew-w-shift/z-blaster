@@ -6,7 +6,7 @@
   "private": true,
   "scripts": {
     "start": "node server/index.js --open",
-    "test": "node test/headless.js maps && node test/headless.js world && node test/headless.js duel && node test/headless.js classes && node test/headless.js profile && node test/network.js && node test/feud.js",
+    "test": "node test/headless.js maps && node test/headless.js world && node test/headless.js duel && node test/headless.js classes && node test/headless.js profile && node test/salvage.js && node test/network.js && node test/feud.js",
     "app": "electron .",
     "dist": "electron-builder --win --publish never"
   },

@@ -1,5 +1,5 @@
 // Every number that shapes the game lives here. Server and browser both load this file.
-export const VERSION = 6;                        // raise this when a change would stop older copies of the game from playing together
+export const VERSION = 7;                        // raise this when a change would stop older copies of the game from playing together
 export const TICK = 40, DT = 1 / TICK, SNAP_EVERY = 2;
 export const W = 1200, H = 760, GATE = 34;       // arena size, half-width of a gate plate
 export const GRID = 3, ROOM_MAX = 8;             // each division is a 3 x 3 block of arenas
@@ -19,7 +19,8 @@ export const RUN_MAX = 10, runLevel = (seconds, kills, crates) => Math.min(RUN_M
 export const KINDS = {
   rich: { crates: 10, big: .4, every: [3, 6], want: 3.4, cap: 5, stay: [40, 90], due: [4, 10] },
   normal: { crates: 4, big: .15, every: [9, 15], want: .8, cap: 2, stay: [20, 45], due: [15, 30] },
-  quiet: { crates: 6, big: 0, every: [16, 26], want: .2, cap: 1, stay: [12, 25], due: [30, 60] }
+  quiet: { crates: 6, big: 0, every: [16, 26], want: .2, cap: 1, stay: [12, 25], due: [30, 60] },
+  none: { crates: 0, big: 0, every: [60, 60], want: 0, cap: 0, stay: [60, 60], due: [60, 60] } // Salvage Run
 };
 export const cashOf = div => 15 + 10 * div;          // the same for credits. Bots drop only this, never what they picked up
 export const deathCost = div => Math.round(salvageOf(div) / 2); // saved salvage you lose when destroyed: always less than a kill pays
@@ -44,7 +45,7 @@ export const WEAPONS = {
   rocket: { name: 'Rockets', cost: 2500, kind: 'shot', dmg: 34, cd: 1, mag: 4, rl: 3.6, speed: 430, range: 760, spread: .01, r: 6, splash: 74, pack: 35, blurb: 'Explodes on impact and hurts everyone close by.' },
   shotgun: { name: 'Shotgun', cost: 150, mech: 'scout', kind: 'shot', dmg: 7.5, n: 7, fan: .3, cd: .62, mag: 8, rl: 2, speed: 950, range: 270, spread: .02, r: 3, pack: 25, blurb: 'A wide blast. Best up close.' },
   laser: { name: 'Laser', cost: 6000, mech: 'scout', kind: 'shot', dmg: 25, cd: .7, mag: 20, rl: 3.2, speed: 560, range: 1450, spread: 0, r: 5, pack: 35, blurb: 'Strong green bolts with the longest range of all.' },
-  disc: { name: 'Disc Launcher', cost: 1000, mech: 'scout', kind: 'shot', dmg: 25, cd: .75, mag: 6, rl: 3, speed: 540, range: 1150, spread: 0, r: 8, bounce: 3, pack: 35, blurb: 'Saw blades that bounce off walls. Hits round corners.' },
+  sticky: { name: 'Sticky Bombs', cost: 1000, mech: 'scout', kind: 'shot', dmg: 42, cd: .8, mag: 3, rl: 4, speed: 400, range: 230, spread: 0, r: 8, fuse: 2, splash: 80, pack: 35, blurb: 'Stick to a mech and explode 2 seconds later.' },
   harpoon: { name: 'Harpoon', cost: 60, mech: 'hunter', kind: 'shot', dmg: 15, cd: 1.3, mag: 4, rl: 3, speed: 880, range: 430, spread: 0, r: 6, pull: .9, pack: 25, blurb: 'Spears a mech and drags it towards you.' },
   coil: { name: 'Tesla Coil', cost: 1000, mech: 'hunter', kind: 'coil', dmg: 9, cd: 1, mag: 1, rl: 9, range: 190, hp: 48, time: 22, every: .45, most: 2, pack: 35, blurb: 'Stands on the floor and zaps enemies who come near.' },
   tar: { name: 'Tar Thrower', cost: 60, mech: 'tank', kind: 'lob', dmg: 6, cd: .8, mag: 3, rl: 4.5, speed: 400, near: 80, range: 380, charge: .8, pool: 72, time: 12, burn: 18, most: 3, pack: 25, blurb: 'Tar slows other mechs. The Flamethrower sets it on fire.' },
@@ -53,7 +54,7 @@ export const WEAPONS = {
   gatling: { name: 'Gatling Gun', cost: 150, mech: 'tank', kind: 'shot', dmg: 4.2, cd: .075, mag: 110, rl: 3.2, speed: 720, range: 470, spread: .12, r: 3, pack: 25, blurb: 'A storm of bullets. Not very accurate.' },
   plasma: { name: 'Plasma Cannon', cost: 6000, mech: 'tank', kind: 'shot', dmg: 46, cd: 1.2, mag: 5, rl: 3.8, speed: 330, range: 680, spread: 0, r: 11, splash: 80, pack: 35, blurb: 'A slow ball of energy with a large blast.' }
 };
-const CLASS = { scout: ['mine', 'shotgun', 'disc', 'laser'], hunter: ['harpoon', 'arc', 'coil', 'rail'], tank: ['tar', 'gatling', 'shock', 'plasma'] }; // slots 4, 5, 7 and 9
+const CLASS = { scout: ['mine', 'shotgun', 'sticky', 'laser'], hunter: ['harpoon', 'arc', 'coil', 'rail'], tank: ['tar', 'gatling', 'shock', 'plasma'] }; // slots 4, 5, 7 and 9
 export const slots = m => ['saw', 'gun', 'cannon', CLASS[m][0], CLASS[m][1], 'flame', CLASS[m][2], 'rocket', CLASS[m][3]];
 export const free = id => id === 'saw' || id === 'gun';   // weapons with unlimited ammo
 

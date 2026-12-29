@@ -10,13 +10,16 @@ export const turnTo = (from, to, max) => { const d = wrap(to - from); return wra
 
 // Gates sit in the middle of each side: 0 north, 1 east, 2 south, 3 west.
 export const GATES = [{ x: W / 2, y: 36, dx: 0, dy: -1 }, { x: W - 36, y: H / 2, dx: 1, dy: 0 }, { x: W / 2, y: H - 36, dx: 0, dy: 1 }, { x: 36, y: H / 2, dx: -1, dy: 0 }];
+const DRY = FLOORS.filter(f => f !== 'lava'); // rusty enemies are hard to see on lava
 const T = 13; // half thickness of a wall
 
 /* The same division and sector always give the same arena.
    Obstacles are boxes: { x, y, w, h, k } with half sizes. k: wall, tanks, barrels (can be blown up), block. */
 // Two arenas in each division are full of crates and draw a crowd. Four are quiet. The rest are in between.
 export const kindOf = (div, x, y) => { const c = [[0, 0], [2, 0], [2, 2], [0, 2]][(div * 3 + 1) % 4], e = [[1, 0], [2, 1], [1, 2], [0, 1]][div % 4], is = q => q[0] === x && q[1] === y; return (x === 1 && y === 1) || is(c) ? 'rich' : x !== 1 && y !== 1 || is(e) ? 'quiet' : 'normal'; };
-export function makeArena(div, gx, gy) {
+// salt: a room of a Salvage Run, laid out from that number. bare: without walls, for a boss
+export function makeArena(div, gx, gy, salt = 0, bare = false) {
+  if (salt) for (let n = 0; ; n++) { const a = tryArena(rng(salt * 7 + n * 7919), 'none'); if (a) { if (bare) a.obs = a.obs.filter(o => o.k !== 'wall'); return Object.assign(a, { seed: salt, salt, bare, kind: 'none', gates: [true, true, true, true], floor: DRY[salt % DRY.length] }); } }
   const seed = div * 977 + gx * 131 + gy * 31 + 5, kind = kindOf(div, gx, gy);
   for (let n = 0; ; n++) { const a = tryArena(rng(seed + n * 7919), kind); if (a) return Object.assign(a, { seed, kind, gates: [gy > 0, gx < GRID - 1, gy < GRID - 1, gx > 0], floor: FLOORS[(gx + gy * 3 + div * 2) % FLOORS.length] }); }
 }
@@ -35,7 +38,7 @@ function tryArena(R, kind) {
   shape(W * (.2 + R() * .1), H * (.24 + R() * .1)); shape(W * (.72 + R() * .08), H * (.24 + R() * .1));
   if (R() < .55) put(W * (.34 + R() * .04), 34, 52, 16, 'tanks', group++); else put(34, H * (.24 + R() * .06), 16, 46, 'tanks', group++);
   for (let i = 0; i < 2; i++) put(W * (.1 + R() * .8), H * (.12 + R() * .36), 25, 25, 'barrels', group++);
-  const mid = pick(kind === 'rich' ? ['turret', 'open'] : kind === 'quiet' ? ['zone', 'open', 'open'] : ['turret', 'zone', 'open']); if (mid === 'turret') obs.push({ x: W / 2, y: H / 2, w: 34, h: 34, k: 'block', g: 99 });
+  const mid = kind === 'none' ? 'open' : pick(kind === 'rich' ? ['turret', 'open'] : kind === 'quiet' ? ['zone', 'open', 'open'] : ['turret', 'zone', 'open']); if (mid === 'turret') obs.push({ x: W / 2, y: H / 2, w: 34, h: 34, k: 'block', g: 99 });
   const gap = (a, b) => Math.max(Math.abs(a.x - b.x) - a.w - b.w, Math.abs(a.y - b.y) - a.h - b.h);
   for (const a of obs) {
     for (const g of GATES) if (gap(a, { x: g.x, y: g.y, w: 70, h: 70 }) < 0) return null;
@@ -72,12 +75,10 @@ export function cast(A, x0, y0, x1, y1, r = 0) {
   return best;
 }
 
-// Turns a flying blade round where it met a wall. c: what cast() found on the way from b along dx, dy.
-export function bounce(b, c, dx, dy) {
-  const x = b.x + dx * c.t, y = b.y + dy * c.t, o = c.o, side = o ? Math.abs(x - o.x) - o.w > Math.abs(y - o.y) - o.h : Math.min(x, W - x) < Math.min(y, H - y);
-  if (side) b.vx = -b.vx; else b.vy = -b.vy; b.x = side ? x + Math.sign(b.vx) * .5 : x; b.y = side ? y : y + Math.sign(b.vy) * .5;
-}
-// Tar on the floor slows everyone except whoever threw it. A.pools: { x, y, r, by }, by: the id of that mech
+// Turns a shot round when it hits a wall. Obstacle o, or null for the outer wall. The browser does the same.
+export function bounce(b, o) { if (!o) { if (b.x < 6 || b.x > W - 6) b.vx = -b.vx; if (b.y < 6 || b.y > H - 6) b.vy = -b.vy; return; } const px = (Math.abs(b.x - o.x) - o.w), py = (Math.abs(b.y - o.y) - o.h); if (px > py) b.vx = Math.abs(b.vx) * Math.sign(b.x - o.x); else b.vy = Math.abs(b.vy) * Math.sign(b.y - o.y); }
+
+// Tar on the floor slows everyone except whoever threw it. A.pools: { x, y, r, by }, by: the id of that mech, or -1 for a whole team
 export const TAR = .42, tarred = (A, s, id) => !!A.pools?.some(p => p.by !== id && Math.hypot(p.x - s.x, p.y - s.y) < p.r);
 
 export const UP = 1, DOWN = 2, LEFT = 4, RIGHT = 8, FIRE = 16, SPECIAL = 32, DIRECT = 64, AIM = 128, RELOAD = 256;

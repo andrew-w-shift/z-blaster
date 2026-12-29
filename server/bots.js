@@ -24,11 +24,11 @@ export function route(A, x, y, tx, ty) { // next point to walk to
   if (from[goal] < 0) return [tx, ty]; let c = goal, best = from[c]; for (let i = 0; i < 9 && c !== start; i++) { c = from[c]; if (!open(A, x, y, (c % NX + .5) * C, ((c / NX | 0) + .5) * C)) break; best = c; } return [(best % NX + .5) * C, ((best / NX | 0) + .5) * C];
 }
 
-const TRICKS = ['harpoon', 'coil', 'tar']; // for setting up a fight rather than winning one: used now and then
+const TRICKS = ['harpoon', 'coil', 'tar', 'sticky']; // for setting up a fight rather than winning one: used now and then
 function choose(room, e, f, d) { // a sensible weapon for the distance
   const ok = id => e.arms[id] && (id === 'saw' || e.mag[id] > 0 || !e.inf && e.arms[id].a > 0), stuck = tarred(room.A, f.s, f.id), now = Math.random() < .25 + .3 * e.bot.skill;
-  if (stuck && d < 160 && ok('flame')) return 'flame'; if (now && d < 180 && ok('coil') && !room.coils.some(c => c.o === e)) return 'coil'; if (now && !stuck && d > 90 && d < 340 && ok('tar')) return 'tar'; if (now && d > 150 && d < 400 && ok('harpoon')) return 'harpoon';
-  const list = d < 60 ? ['saw', 'shotgun', 'flame', 'shock'] : d < 165 ? ['shock', 'flame', 'shotgun', 'arc', 'gatling', 'disc', 'rocket', 'gun'] : d < 270 ? ['arc', 'shotgun', 'gatling', 'plasma', 'laser', 'disc', 'cannon', 'gun'] : ['rail', 'laser', 'disc', 'rocket', 'cannon', 'gatling', 'plasma', 'gun'];
+  if (stuck && d < 160 && ok('flame')) return 'flame'; if (now && d < 180 && ok('coil') && !room.coils.some(c => c.o === e)) return 'coil'; if (now && !stuck && d > 90 && d < 340 && ok('tar')) return 'tar'; if (now && d > 150 && d < 400 && ok('harpoon')) return 'harpoon'; if (now && d < 190 && ok('sticky')) return 'sticky';
+  const list = d < 60 ? ['saw', 'shotgun', 'flame', 'shock'] : d < 165 ? ['shock', 'flame', 'shotgun', 'arc', 'gatling', 'rocket', 'gun'] : d < 270 ? ['arc', 'shotgun', 'gatling', 'plasma', 'laser', 'cannon', 'gun'] : ['rail', 'laser', 'rocket', 'cannon', 'gatling', 'plasma', 'gun'];
   return list.find(ok) || 'gun';
 }
 
