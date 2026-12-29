@@ -1,89 +1,225 @@
 // Salvage Run: what the upgrades do and how tough the enemies are. Server and browser both load this file.
 import { WEAPONS } from './defs.js';
 
-export const CREW = 4, ROOMS = 5, RUN_SLOTS = ['saw', 'gun', 'shotgun', 'harpoon', 'tar']; // ROOMS: how many before the boss
+export const CREW = 4, ROOMS = 5, SECTORS = 3;   // rooms before a boss, and sectors before you have won
+export const HANDS = 3;                          // how many weapons you can carry
 export const REVIVE = 3, HELP = 78;              // seconds next to a teammate to repair them, and how near you have to be
 export const REST = .15;                         // share of your health repaired after every room
-export const KEEP = .5;                          // share of the haul you keep if the whole team is destroyed
+export const FIRST = ['saw', 'gun', 'shotgun', 'cannon', 'flame', 'arc', 'gatling', 'rocket', 'laser', 'sticky', 'rail', 'plasma']; // good enough to start with
 
-// Every weapon has routes of three steps. You can mix first and second steps, but only finish one route per weapon.
+// Shots that no weapon of its own fires: pieces of a grenade, a drone's bullets, what enemies shoot.
+export const AMMO = { shard: { speed: 620, range: 190, r: 5 }, ball: { speed: 300, range: 130, r: 9 }, bit: { speed: 300, range: 100, r: 6 }, drone: { speed: 780, range: 430, r: 4 }, missile: { speed: 340, range: 1100, r: 7 }, shell: { speed: 330, range: 520, r: 7 }, spike: { speed: 205, range: 1100, r: 8 }, slug: { speed: 1150, range: 1500, r: 6 } };
+// Marks on an enemy that everyone can see, sent with its position.
+export const HOT = 64, COLD = 128, ICE = 256, WEAK = 512, SIGHT = 1024, BARE = 2048;
+
+/* ---------- weapon routes ---------- */
+// Three routes of three steps for every weapon. A step is what the card says, and what it does to your version of the weapon.
+const more = (D, k, fan) => { D.n = (D.n || 1) + k; D.fan = Math.max(D.fan || 0, fan * (D.n - 1)); };
+const R = (name, ...s) => ({ name, steps: s.map(q => q[0]), fn: s.map(q => q[1]) });
 export const ROUTES = {
   saw: [
-    { name: 'Repair', steps: ['Cutting enemies repairs you.', 'Cutting repairs you twice as much.', 'Your cuts also repair teammates near you. Each enemy you saw apart repairs 12 more.'] },
-    { name: 'Spin', steps: ['Cuts in a much wider arc.', 'Reaches a third farther.', 'Blades circle you all the time, whatever weapon you are using.'] },
-    { name: 'Throw', steps: ['Cuts 25% harder.', 'Cuts another 25% harder.', 'Throws the blade. It cuts everything on the way out and on the way back.'] }
+    R('Repair', ['Cutting enemies repairs you.', D => { D.heal = .05; }], ['Cutting repairs you twice as much.', D => { D.heal = .1; }], ['Your cuts also repair teammates near you. Each enemy you saw apart repairs 8 more.', D => { D.team = true; }]),
+    R('Spin', ['Cuts in a much wider arc.', D => { D.cone = 1.5; }], ['Reaches a third farther.', D => { D.range = 88; }], ['Three blades circle you all the time, whatever weapon you are using.', D => { D.auto = true; D.cone = Math.PI; }]),
+    R('Throw', ['Cuts 25% harder.', D => { D.dmg *= 1.25; }], ['Cuts another 25% harder.', D => { D.dmg *= 1.25; }], ['Throws the blade. It cuts everything on the way out and on the way back.', D => { Object.assign(D, { kind: 'blade', dmg: D.dmg * 3, cd: .85, speed: 580, range: D.range > 80 ? 400 : 310, r: D.cone > 1 ? 30 : 23 }); }])
   ],
   gun: [
-    { name: 'Ricochet', steps: ['Bullets bounce off walls once.', 'Bullets bounce twice.', 'Bullets bounce four times, turn towards an enemy each time and hit harder after every bounce.'] },
-    { name: 'Spin-up', steps: ['Fires up to 50% faster while you hold fire.', 'Fires up to twice as fast. Bigger magazine.', 'Fires up to three times as fast and never reloads.'] },
-    { name: 'Explosive', steps: ['Every tenth bullet explodes.', 'Every sixth bullet explodes.', 'Every third bullet explodes, and enemies destroyed by it explode too.'] }
+    R('Ricochet', ['Bullets bounce off walls once.', D => { D.hop = 1; }], ['Bullets bounce twice.', D => { D.hop = 2; }], ['Bullets bounce four times, turn towards an enemy each time and hit harder after every bounce.', D => { D.hop = 4; D.seek = true; }]),
+    R('Spin-up', ['Fires up to 50% faster while you hold fire.', D => { D.rev = 1.5; }], ['Fires up to twice as fast. Bigger magazine.', D => { D.rev = 2; D.mag = 90; }], ['Fires up to three times as fast and never reloads.', D => { D.rev = 3; D.mag = 0; }]),
+    R('Explosive', ['Every tenth bullet explodes.', D => { D.boom = 10; }], ['Every sixth bullet explodes.', D => { D.boom = 6; }], ['Every third bullet explodes, and enemies destroyed by it explode too.', D => { D.boom = 3; D.chain = true; }])
   ],
   shotgun: [
-    { name: 'Slam', steps: ['Knocks enemies back.', 'Knocks them farther. Hitting a wall hurts them.', 'Enemies you knock into each other are both hurt and stunned.'] },
-    { name: 'Double barrel', steps: ['Two more pellets in every shot.', 'Reloads a third faster.', 'Fires both barrels at once for huge damage, then has to reload.'] }
+    R('Slam', ['Knocks enemies back.', D => { D.push = 300; }], ['Knocks them farther. Hitting a wall hurts them.', D => { D.push = 460; D.slam = 18; }], ['Enemies you knock into each other are both hurt and stunned.', D => { D.crash = true; }]),
+    R('Double barrel', ['Two more pellets in every shot.', D => { D.n += 2; D.fan += .06; }], ['Reloads a third faster.', D => { D.rl *= .67; }], ['Fires both barrels at once for huge damage, then has to reload.', D => { D.n *= 2; D.fan += .16; D.dmg *= 1.3; D.mag = 1; }]),
+    R('Fire shells', ['Sets enemies on fire.', D => { D.burn = 8; }], ['The fire burns twice as hot.', D => { D.burn = 16; }], ['Every pellet goes through all enemies, and burning enemies explode when destroyed.', D => { D.pierce = 99; D.blaze = true; }])
+  ],
+  cannon: [
+    R('Cluster', ['A third bigger explosion.', D => { D.splash *= 1.33; }], ['Breaks into four small grenades.', D => { D.bits = 4; }], ['Breaks into eight, and each of those breaks into two more.', D => { D.bits = 8; D.bits2 = 2; }]),
+    R('Carpet', ['Loads a third faster.', D => { D.rl *= .67; D.cd *= .75; }], ['Throws two at once.', D => more(D, 1, .22)], ['Throws five at once.', D => more(D, 3, .2)]),
+    R('Fire bomb', ['Sets enemies on fire.', D => { D.burn = 10; }], ['Leaves a burning patch on the floor.', D => { D.patch = 52; }], ['The patches are twice as big, burn hotter and last longer.', D => { D.patch = 100; D.burn = 20; }])
+  ],
+  flame: [
+    R('Wildfire', ['Enemies keep burning.', D => { D.burn = 14; }], ['Fire jumps from burning enemies to the ones next to them.', D => { D.spread = true; }], ['Burning enemies explode when destroyed.', D => { D.blaze = true; D.burn = 28; }]),
+    R('Pressure', ['Reaches a third farther.', D => { D.range *= 1.33; }], ['Sprays much wider.', D => { D.cone = .6; }], ['Never reloads, and sprays fire all around you.', D => { D.mag = 0; D.cone = Math.PI; }]),
+    R('Freezer', ['Sprays cold: it slows enemies.', D => { D.ice = 2; }], ['Freezes enemies solid.', D => { D.freeze = .11; }], ['Freezes twice as fast. Frozen enemies burst into shards when destroyed.', D => { D.freeze = .22; D.shatter = true; }])
+  ],
+  arc: [
+    R('Chain', ['Jumps to three more enemies.', D => { D.jump = 3; }], ['Jumps to six more enemies.', D => { D.jump = 6; }], ['Jumps to everything it can reach, without getting weaker.', D => { D.jump = 16; D.full = true; }]),
+    R('Storm', ['Reaches a third farther.', D => { D.range *= 1.33; }], ['Hits 40% harder.', D => { D.dmg *= 1.4; }], ['Hits every enemy in front of you at once.', D => { D.all = true; D.cone = .8; }]),
+    R('Overload', ['Slows the enemies it hits.', D => { D.ice = 1.2; }], ['Destroyed enemies strike four others with lightning.', D => { D.last = 4; }], ['Never reloads and fires twice as fast.', D => { D.mag = 0; D.cd *= .5; }])
+  ],
+  gatling: [
+    R('Overdrive', ['Fires up to 40% faster while you hold fire.', D => { D.rev = 1.4; }], ['Fires up to 80% faster.', D => { D.rev = 1.8; }], ['Fires up to two and a half times as fast and never reloads.', D => { D.rev = 2.5; D.mag = 0; }]),
+    R('Shredder', ['Every hit makes an enemy take 2% more damage, up to 30%.', D => { D.shred = .02; D.shredMax = .3; }], ['Up to 70% more damage.', D => { D.shred = .03; D.shredMax = .7; }], ['Up to 200% more damage, from everyone.', D => { D.shred = .05; D.shredMax = 2; }]),
+    R('Hail', ['Fires two bullets at once.', D => { more(D, 1, .08); D.dmg *= .72; }], ['Fires three at once.', D => { more(D, 1, .08); D.dmg *= .9; }], ['Fires six at once, and they bounce off walls.', D => { more(D, 3, .08); D.dmg *= .85; D.hop = 1; }])
+  ],
+  rocket: [
+    R('Swarm', ['Fires two smaller rockets.', D => { more(D, 1, .16); D.dmg *= .65; }], ['Fires four.', D => { more(D, 2, .14); D.dmg *= .8; }], ['Fires eight, and they follow enemies.', D => { more(D, 4, .13); D.dmg *= .8; D.home = 4.5; }]),
+    R('Warhead', ['A third bigger explosion.', D => { D.splash *= 1.33; }], ['Hits 60% harder.', D => { D.dmg *= 1.6; }], ['One enormous explosion that fills half the room. Reloads after every shot.', D => { D.splash = 230; D.dmg *= 3; D.mag = 1; D.nuke = true; }]),
+    R('Fuel', ['Sets enemies on fire.', D => { D.burn = 10; }], ['Leaves a burning patch on the floor.', D => { D.patch = 56; }], ['Every rocket explodes three times.', D => { D.echo = 2; }])
+  ],
+  laser: [
+    R('Prism', ['Goes through one enemy.', D => { D.pierce = 1; }], ['Goes through every enemy.', D => { D.pierce = 99; }], ['Fires five beams at once.', D => { more(D, 4, .13); D.dmg *= .7; }]),
+    R('Mirror', ['Bounces off walls twice.', D => { D.hop = 2; }], ['Bounces four times.', D => { D.hop = 4; }], ['Bounces eight times, turns towards an enemy each time and gets stronger.', D => { D.hop = 8; D.seek = true; }]),
+    R('Overcharge', ['Hits 30% harder.', D => { D.dmg *= 1.3; }], ['Fires 40% faster.', D => { D.cd *= .6; }], ['Every bolt explodes.', D => { D.splash = 78; }])
+  ],
+  sticky: [
+    R('Handful', ['Throws two bombs.', D => { more(D, 1, .2); D.dmg *= .8; }], ['Throws three, twice as far.', D => { more(D, 1, .2); D.range *= 2; }], ['Throws seven.', D => { more(D, 4, .17); D.dmg *= .85; }]),
+    R('Short fuse', ['Explodes after one second.', D => { D.fuse = 1; }], ['Hits 50% harder.', D => { D.dmg *= 1.5; }], ['Every bomb explodes three times.', D => { D.echo = 2; }]),
+    R('Shrapnel', ['Bursts into six shards.', D => { D.shard = 6; }], ['Bursts into twelve shards.', D => { D.shard = 12; }], ['The shards explode too.', D => { D.shardBoom = true; }])
+  ],
+  rail: [
+    R('Drill', ['Goes through two enemies.', D => { D.pierce = 2; }], ['Goes through every enemy.', D => { D.pierce = 99; }], ['Gets 40% stronger with every enemy it goes through, and cuts a much wider path.', D => { D.grow = 1.4; D.r = 22; }]),
+    R('Splinter', ['Bursts into five shards when it hits.', D => { D.shard = 5; }], ['Bursts into ten shards.', D => { D.shard = 10; }], ['The shards explode too.', D => { D.shardBoom = true; }]),
+    R('Autoloader', ['Reloads 40% faster.', D => { D.rl *= .6; }], ['Fires 40% faster.', D => { D.cd *= .6; }], ['Fires three slugs at once and never reloads.', D => { more(D, 2, .09); D.dmg *= .75; D.mag = 0; }])
+  ],
+  plasma: [
+    R('Ball lightning', ['Zaps two enemies as it flies past.', D => { D.storm = 2; }], ['Zaps five.', D => { D.storm = 5; }], ['Flies slowly through everything and zaps all enemies around it.', D => { D.storm = 14; D.pierce = 99; D.speed *= .55; D.range *= .8; }]),
+    R('Black hole', ['The explosion pulls enemies in.', D => { D.gulp = 170; }], ['Pulls them from farther away.', D => { D.gulp = 260; }], ['Leaves a black hole that holds enemies together, then explodes again.', D => { D.gulp = 330; D.hole = true; }]),
+    R('Split', ['A third bigger explosion.', D => { D.splash *= 1.33; }], ['Breaks into four small balls.', D => { D.bits = 4; }], ['Breaks into seven, and each of those breaks into two more.', D => { D.bits = 7; D.bits2 = 2; }])
   ],
   harpoon: [
-    { name: 'Chain', steps: ['Flies farther and hits harder.', 'Goes through one enemy and drags in two.', 'Drags in everything in its path.'] },
-    { name: 'Leap', steps: ['Reloads a third faster.', 'Speared enemies take 30% more damage for 4 seconds.', 'Pulls you to the enemy instead. You land blade first and hit everything around you.'] }
+    R('Chain', ['Flies farther and hits harder.', D => { D.range = 540; D.dmg *= 1.6; }], ['Goes through one enemy and drags in two.', D => { D.drag = 2; }], ['Drags in everything in its path.', D => { D.drag = 99; }]),
+    R('Leap', ['Reloads a third faster.', D => { D.rl *= .67; }], ['Speared enemies take 30% more damage for 4 seconds.', D => { D.weak = 4; }], ['Pulls you to the enemy instead. You land blade first and hit everything around you.', D => { D.leap = true; }]),
+    R('Live wire', ['Shocks the speared enemy and two others.', D => { D.zap = 2; }], ['Shocks six others.', D => { D.zap = 6; }], ['Fires five harpoons at once.', D => { more(D, 4, .16); }])
   ],
   tar: [
-    { name: 'Fire', steps: ['Bigger puddles.', 'Hot tar: it hurts enemies who stand in it.', 'The tar burns by itself.'] },
-    { name: 'Hard tar', steps: ['Puddles last longer, and you can have five.', 'Reloads 40% faster.', 'After a moment the tar sets hard. It holds enemies in place, and they take 30% more damage.'] }
+    R('Fire', ['Bigger puddles.', D => { D.pool = 98; }], ['Hot tar: it hurts enemies who stand in it.', D => { D.sting = 9; }], ['The tar burns by itself.', D => { D.lit = true; }]),
+    R('Hard tar', ['Puddles last longer, and you can have five.', D => { D.time = 19; D.most = 5; }], ['Loads 40% faster.', D => { D.rl *= .6; }], ['After a moment the tar sets hard. It holds enemies in place, and they take 30% more damage.', D => { D.set = true; }]),
+    R('Flood', ['Throws two blobs at once.', D => { more(D, 1, .4); D.most += 2; }], ['Throws four.', D => { more(D, 2, .35); D.most += 4; }], ['You leave a trail of tar wherever you walk.', D => { D.trail = true; }])
+  ],
+  mine: [
+    R('Minefield', ['Drops two at once.', D => { more(D, 1, 0); D.most = 10; }], ['Drops four at once, and up to 20 can lie there.', D => { more(D, 2, 0); D.most = 20; }], ['Mines drop by themselves while you walk, whatever weapon you are using.', D => { D.auto = true; }]),
+    R('Big charge', ['A third bigger explosion.', D => { D.splash *= 1.33; }], ['Hits twice as hard.', D => { D.dmg *= 2; }], ['Every mine bursts into ten shards.', D => { D.shard = 10; }]),
+    R('Cold mines', ['Slows everyone it hits.', D => { D.ice = 3; }], ['Pulls enemies in before it explodes.', D => { D.gulp = 210; }], ['Freezes everyone it hits solid.', D => { D.freeze = 1; }])
+  ],
+  shock: [
+    R('Quake', ['Reaches a third farther.', D => { D.range *= 1.33; }], ['Hits 50% harder.', D => { D.dmg *= 1.5; }], ['Sends out three waves, one after another.', D => { D.echo = 2; }]),
+    R('Heartbeat', ['Reloads a third faster.', D => { D.rl *= .67; }], ['Reloads another third faster.', D => { D.rl *= .67; }], ['Goes off by itself every two seconds, whatever weapon you are using.', D => { D.auto = true; }]),
+    R('Static', ['Stuns enemies for a moment.', D => { D.stun = .7; }], ['Stuns them for longer.', D => { D.stun = 1.5; }], ['Every enemy it hits strikes two others with lightning.', D => { D.zap = 2; }])
+  ],
+  coil: [
+    R('Network', ['Set up three coils.', D => { D.most = 3; D.rl *= .7; }], ['Set up five, and they reach farther.', D => { D.most = 5; D.range *= 1.3; D.rl *= .7; }], ['Lightning runs from coil to coil and hurts everyone who walks through it.', D => { D.link = true; }]),
+    R('High voltage', ['Zaps two enemies at once.', D => { D.arcs = 2; }], ['Zaps almost twice as often.', D => { D.every *= .55; }], ['Zaps every enemy in reach.', D => { D.arcs = 20; }]),
+    R('Outpost', ['Coils repair you while you stand near them.', D => { D.mend = 4; }], ['They repair twice as fast, teammates too.', D => { D.mend = 8; }], ['Coils launch homing missiles.', D => { D.rack = true; }])
   ]
 };
-export const FOUND = { shotgun: 'A wide blast. Best up close.', harpoon: 'Spears an enemy and drags it towards you.', tar: 'Hold fire to throw farther. Tar slows enemies.' };
-export const EXTRA = {
-  armor: { name: 'Armor', text: '25 more health, and repairs you by 25.' }, shield: { name: 'Shield', text: '15 more shield. It recharges on its own.' }, power: { name: 'Power', text: 'All your weapons do 12% more damage.' },
-  speed: { name: 'Legs', text: 'You walk 8% faster.' }, reload: { name: 'Loader', text: 'All your weapons reload 15% faster.' }
+export const RUN_WEAPONS = Object.keys(ROUTES);
+export const FOUND = {
+  saw: 'Close range. Never needs to reload.', gun: 'Fires quickly at any range.', shotgun: 'A wide blast. Best up close.', cannon: 'Hold fire to throw farther. Flies over walls.', flame: 'Burns everything in front of you.', arc: 'Locks on to an enemy and jumps to the next.', gatling: 'A storm of bullets. Not very accurate.', rocket: 'Explodes on impact.',
+  laser: 'Strong bolts with a very long range.', sticky: 'Stick to an enemy and explode after 2 seconds.', rail: 'Long range and very high damage.', plasma: 'A slow ball of energy with a large blast.', harpoon: 'Spears an enemy and drags it towards you.', tar: 'Hold fire to throw farther. Tar slows enemies.', mine: 'Dropped behind you. Explodes when an enemy comes near.', shock: 'Hits every enemy around you.', coil: 'Stands on the floor and zaps enemies who come near.'
 };
-export const newUp = () => ({ w: { saw: [0, 0, 0], gun: [0, 0, 0] }, x: {} });
-export const speedOf = up => 1 + .08 * (up?.x.speed || 0);
+
+/* ---------- upgrades for everything you carry ---------- */
+// max: how often you can take it. rare: comes up less often. text can differ for every time you take it.
+export const EXTRA = {
+  armor: { name: 'Armor', max: 6, text: '25 more health, and repairs you by 25.' }, shield: { name: 'Shield', max: 6, text: '15 more shield. It recharges on its own.' }, power: { name: 'Power', max: 8, text: 'You do 15% more damage.' },
+  speed: { name: 'Legs', max: 4, text: 'You walk 8% faster.' }, reload: { name: 'Loader', max: 5, text: 'All your weapons reload 15% faster.' }, rate: { name: 'Motor', max: 6, text: 'All your weapons fire 12% faster.' },
+  wide: { name: 'Big bang', max: 4, text: 'All your explosions are 18% bigger.' }, leech: { name: 'Scrapper', max: 3, text: 'Every enemy you destroy repairs you a little.' },
+  twin: { name: 'Twin barrels', max: 3, rare: 1, text: 'Everything that shoots or throws fires one more shot. Other weapons hit 35% harder.' },
+  crit: { name: 'Weak spots', max: 5, text: '8% more of your hits do three times the damage.' },
+  burn: { name: 'Hot rounds', max: 3, text: 'All your hits set enemies on fire. Each step burns hotter.' }, cold: { name: 'Coolant', max: 2, text: ['All your hits slow enemies down.', 'Enemies you slow down take 25% more damage.'] },
+  zap: { name: 'Sparks', max: 3, text: ['Every ninth hit strikes three enemies with lightning.', 'Every sixth hit strikes four.', 'Every third hit strikes five.'] },
+  bang: { name: 'Fuel leak', max: 3, text: ['A quarter of the enemies you destroy explode.', 'Half of them explode.', 'All of them explode.'] },
+  blades: { name: 'Blades', max: 5, text: 'One more blade circles around you.' }, drone: { name: 'Drone', max: 5, rare: 1, text: 'One more drone flies with you and shoots at enemies.' },
+  rack: { name: 'Missile rack', max: 4, rare: 1, text: 'Launches one more homing missile every four seconds.' },
+  frenzy: { name: 'Frenzy', max: 2, text: 'Every enemy you destroy makes you fire faster for a few seconds.' }, rage: { name: 'Last stand', max: 2, text: 'You do 50% more damage while your health is below half.' },
+  wave: { name: 'Overload', max: 2, text: 'When your shield breaks, a shockwave throws everyone back.' }, spare: { name: 'Spare mech', max: 2, rare: 1, text: 'The next time you are destroyed, you get straight back up.' }
+};
+// Gold upgrades. Each one needs two others first.
+export const GOLD = {
+  wildfire: { name: 'Wildfire', needs: ['burn', 'bang'], text: 'Fire spreads from every burning enemy to those next to it.' }, shatter: { name: 'Shatter', needs: ['cold', 'crit'], text: 'Slowed enemies freeze solid after a few hits, and hits on frozen enemies always do triple damage.' },
+  storm: { name: 'Storm front', needs: ['zap', 'shield'], text: 'Every second, lightning strikes the six enemies nearest to you.' }, airforce: { name: 'Air force', needs: ['drone', 'rack'], text: 'Your drones launch missiles too.' },
+  grinder: { name: 'Grinder', needs: ['blades', 'power'], text: 'Your circling blades are twice as big and cut three times as hard.' }, limits: { name: 'No limits', needs: ['frenzy', 'rate'], text: 'Frenzy lasts twice as long and has no upper limit.' },
+  boomers: { name: 'Everything explodes', needs: ['twin', 'wide'], text: 'One in six of your hits sets off an explosion.' }, juggernaut: { name: 'Juggernaut', needs: ['armor', 'leech'], text: 'You do 1% more damage for every 3 health you have.' }
+};
+
+// Bargains: something strong at a price. You can have each of them once.
+export const PACT = {
+  glass: { name: 'Glass cannon', text: 'You do 60% more damage, but you have a third less health.' }, weight: { name: 'Dead weight', text: '90 more health, but you walk 15% slower.' },
+  heat: { name: 'Overheated', text: 'You fire 40% faster, but reloading takes 50% longer.' }, hunger: { name: 'Hunger', text: 'Every enemy you destroy repairs you by 4, but you are no longer repaired between rooms.' },
+  core: { name: 'Open core', text: 'Every enemy you destroy explodes, but you have no shield.' }, magnet: { name: 'Target', text: 'One more card to choose from every time, but 30% more enemies.' }
+};
+
+export const newUp = () => ({ w: { gun: [0, 0, 0] }, x: {} });
+export const speedOf = up => (1 + .08 * (up?.x.speed || 0)) * (up?.x.weight ? .85 : 1);
+export const might = up => (1 + .15 * (up?.x.power || 0)) * (up?.x.glass ? 1.6 : 1);
+const EVEN = { harpoon: 2.3, shock: 1.9, flame: 1.35, arc: 1.25, sticky: 1.4, rocket: 1.3, gun: 1.2, mine: 1.3, rail: 1.35, laser: 1.15, tar: 1.4, coil: 1.35 }; // so that every weapon is worth picking here
+const LOBS = { shot: 1, lob: 1, blade: 1, mine: 1 };
 
 // Your own version of a weapon, with everything you picked for it.
 export function tune(id, up) {
-  const [a = 0, b = 0, c = 0] = up.w[id] || [], D = { ...WEAPONS[id] }, x = up.x; D.dmg *= 1 + .12 * (x.power || 0); if (D.rl) D.rl *= .85 ** (x.reload || 0);
-  switch (id) {
-    case 'saw': D.dmg *= 1 + .25 * Math.min(2, c); D.heal = [0, .06, .12, .12][a]; D.team = a > 2; if (b) D.cone = 1.5; if (b > 1) D.range = 88; if (b > 2) { D.auto = true; D.cone = Math.PI; } if (c > 2) Object.assign(D, { kind: 'blade', dmg: D.dmg * 3, cd: .85, speed: 580, range: b > 1 ? 400 : 310, r: b ? 30 : 23 }); break;
-    case 'gun': D.hop = [0, 1, 2, 4][a]; D.seek = a > 2; D.rev = [1, 1.5, 2, 3][b]; if (b > 1) D.mag = 90; if (b > 2) D.mag = 0; D.boom = [0, 10, 6, 3][c]; D.chain = c > 2; break;
-    case 'shotgun': D.push = [0, 300, 460, 460][a]; D.slam = a > 1 ? 18 : 0; D.crash = a > 2; if (b) { D.n = 9; D.fan = .36; } if (b > 1) D.rl *= .67; if (b > 2) Object.assign(D, { n: 18, fan: .5, dmg: D.dmg * 1.3, mag: 1 }); break;
-    case 'harpoon': if (a) { D.range = 540; D.dmg *= 1.6; } D.drag = [1, 1, 2, 99][a]; if (b) D.rl *= .67; D.weak = b > 1 ? 4 : 0; D.leap = b > 2; break;
-    case 'tar': if (a) D.pool = 98; D.sting = a > 1 ? 9 : 0; D.lit = a > 2; if (b) { D.time = 19; D.most = 5; } if (b > 1) D.rl *= .6; D.set = b > 2; break;
-  } return D;
+  const D = { ...WEAPONS[id] }, x = up.x, w = up.w[id] || []; if (id === 'harpoon') D.drag = 1;
+  for (let r = 0; r < 3; r++) for (let n = 0; n < (w[r] || 0); n++) ROUTES[id][r].fn[n](D);
+  D.dmg *= (EVEN[id] || 1) * might(up) * 1.2 ** (w[3] || 0); if (D.rl) D.rl *= .85 ** (x.reload || 0); D.cd *= .89 ** (x.rate || 0); if (D.every) D.every *= .89 ** (x.rate || 0);
+  if (x.twin) { if (LOBS[D.kind]) { more(D, x.twin, { rocket: .13, sticky: .17, cannon: .2, tar: .35, harpoon: .16, saw: .5 }[id] || .06); if (id !== 'shotgun') D.dmg *= .82 ** x.twin; } else D.dmg *= 1.35 ** x.twin; }
+  if (x.heat) { D.cd *= .71; if (D.rl) D.rl *= 1.5; } const k = 1 + .18 * (x.wide || 0); if (D.splash) D.splash *= k; if (D.pool) D.pool *= k; if (D.patch) D.patch *= k; if (id === 'shock') D.range *= k; return D;
 }
 export const kit = up => Object.fromEntries(Object.keys(up.w).map(id => [id, tune(id, up)]));
 // How long until the next bullet, for a gun that speeds up. heat: 0 to 1
 export const pace = (D, heat) => D.cd / (1 + ((D.rev || 1) - 1) * heat), warm = (heat, on, dt) => Math.max(0, Math.min(1, heat + (on ? dt / 2 : -dt / .8)));
+export const steps = up => Object.values(up.w).flat().reduce((a, b) => a + b, 0) + Object.values(up.x).reduce((a, b) => a + b, 0);
 
-// What you can still pick. key: 'weapon', 'route' or 'extra'
+/* ---------- the cards ---------- */
 export function options(up) {
-  const L = []; for (const id of RUN_SLOTS) {
-    const w = up.w[id]; if (!w) { L.push({ k: 'weapon', id, v: 2.6 }); continue; } const done = w.some(n => n > 2);
-    ROUTES[id].forEach((_, r) => { const n = w[r]; if (n > 2 || n === 2 && done) return; L.push({ k: 'route', id, r, n: n + 1, v: [1, 3.4, 5][n] }); });
-  } for (const id of Object.keys(EXTRA)) if ((up.x[id] || 0) < 4) L.push({ k: 'extra', id, n: (up.x[id] || 0) + 1, v: .55 }); return L;
+  const L = [], own = Object.keys(up.w); if (own.length < HANDS) for (const id of RUN_WEAPONS) if (!up.w[id]) L.push({ k: 'weapon', id, v: .55 });
+  for (const id of own) { const w = up.w[id]; let all = true; for (let r = 0; r < 3; r++) { const n = w[r]; if (n > 2) continue; all = false; L.push({ k: 'route', id, r, n: n + 1, v: [1.3, 2.6, 4.2][n], top: n > 1 }); } if (all) L.push({ k: 'route', id, r: 3, n: (w[3] || 0) + 1, v: 1 }); }
+  for (const [id, E] of Object.entries(EXTRA)) { const n = up.x[id] || 0; if (n < E.max) L.push({ k: 'extra', id, n: n + 1, v: E.rare ? .4 : n ? .75 : .5, top: !!E.rare }); }
+  for (const [id, G] of Object.entries(GOLD)) if (!up.x[id] && G.needs.every(q => up.x[q])) L.push({ k: 'gold', id, n: 1, v: 3, top: true }); return L;
 }
-export function apply(up, o) { if (o.k === 'weapon') up.w[o.id] = ROUTES[o.id].map(() => 0); else if (o.k === 'route') up.w[o.id][o.r]++; else up.x[o.id] = (up.x[o.id] || 0) + 1; }
-// Three to choose from. Early on there is always a weapon among them.
-export function deal(up, n = 3, rnd = Math.random) {
-  const out = []; let L = options(up); const take = P => { let t = rnd() * P.reduce((s, o) => s + o.v, 0), o = P[P.length - 1]; for (const q of P) if ((t -= q.v) <= 0) { o = q; break; } out.push(o); L = L.filter(q => q !== o); };
-  const guns = L.filter(o => o.k === 'weapon'); if (Object.keys(up.w).length < 3 && guns.length) take(guns); while (out.length < n && L.length) take(L); return out.map(({ v, ...o }) => o);
+export function apply(up, o) {
+  if (o.k === 'swap') { up.w = Object.fromEntries(Object.entries(up.w).map(([id, w]) => id === o.old ? [o.id, [...o.lv]] : [id, w])); return; }
+  if (o.k === 'first') up.w = { [o.id]: [0, 0, 0] }; else if (o.k === 'weapon') up.w[o.id] = [0, 0, 0]; else if (o.k === 'route') up.w[o.id][o.r] = (up.w[o.id][o.r] || 0) + 1; else up.x[o.id] = (up.x[o.id] || 0) + 1;
 }
-export const label = o => { // the words on a card
-  if (o.k === 'weapon') return { name: WEAPONS[o.id].name, sub: 'New weapon', text: FOUND[o.id] }; if (o.k === 'extra') return { name: EXTRA[o.id].name, sub: 'Mech upgrade', text: EXTRA[o.id].text }; const R = ROUTES[o.id][o.r]; return { name: R.name, sub: WEAPONS[o.id].name, text: R.steps[o.n - 1], n: o.n };
+// Three to choose from. type: '' any, 'first' the weapon you start with, 'gold' only strong ones, 'swap' trade in a weapon.
+export function deal(up, type = '', n = 3, rnd = Math.random) {
+  const pick = a => a.splice(Math.floor(rnd() * a.length), 1)[0], out = [], own = Object.keys(up.w); if (type === 'first') { const a = [...FIRST]; return Array.from({ length: n }, () => ({ k: 'first', id: pick(a) })); }
+  if (type === 'pact') { const a = Object.keys(PACT).filter(id => !up.x[id]); while (out.length < n && a.length) out.push({ k: 'pact', id: pick(a), n: 1 }); return out; }
+  if (type === 'swap') { const a = RUN_WEAPONS.filter(id => !up.w[id]), sum = id => up.w[id].reduce((s, q) => s + q, 0), old = [...own].sort((p, q) => sum(p) - sum(q)); return Array.from({ length: n }, (_, i) => { const from = old[i % old.length], lv = [0, 0, 0]; for (let k = Math.min(9, sum(from) + 1); k > 0; k--) { const r = [0, 1, 2].filter(r => lv[r] < 3).sort((p, q) => lv[q] - lv[p]); lv[r[rnd() < .6 ? 0 : Math.floor(rnd() * r.length)]]++; } return { k: 'swap', id: pick(a), old: from, lv }; }); }
+  let L = options(up); const take = P => { let t = rnd() * P.reduce((s, o) => s + o.v, 0), o = P[P.length - 1]; for (const q of P) if ((t -= q.v) <= 0) { o = q; break; } out.push(o); L = L.filter(q => q !== o); };
+  if (type === 'gold') while (out.length < n && L.some(o => o.top)) take(L.filter(o => o.top)); const guns = L.filter(o => o.k === 'weapon'); if (type !== 'gold' && guns.length && steps(up) > 1) take(guns); // weapons come up until your hands are full
+  while (out.length < n && L.length) take(L.filter(o => o.k !== 'weapon').length ? L.filter(o => o.k !== 'weapon') : L); return out.map(({ v, top, ...o }) => o);
+}
+export const label = o => { // the words on a card. n: which step, of: how many there are
+  const W = WEAPONS[o.id]; if (o.k === 'first') return { name: W.name, sub: 'First weapon', text: FOUND[o.id] }; if (o.k === 'weapon') return { name: W.name, sub: 'New weapon', text: FOUND[o.id] };
+  if (o.k === 'swap') return { name: W.name, sub: 'Trade', text: 'Replaces your ' + WEAPONS[o.old].name + '. Comes with ' + o.lv.reduce((a, b) => a + b, 0) + ' upgrades: ' + o.lv.map((n, r) => n ? ROUTES[o.id][r].name + ' ' + n : '').filter(Boolean).join(', ') + '.' };
+  if (o.k === 'pact') return { name: PACT[o.id].name, sub: 'Bargain', text: PACT[o.id].text, pact: true };
+  if (o.k === 'gold') return { name: GOLD[o.id].name, sub: GOLD[o.id].needs.map(q => EXTRA[q].name).join(' + '), text: GOLD[o.id].text, gold: true }; if (o.k === 'extra') { const E = EXTRA[o.id]; return { name: E.name, sub: 'Works on everything', text: Array.isArray(E.text) ? E.text[o.n - 1] : E.text, n: o.n, of: E.max }; }
+  if (o.r > 2) return { name: 'Master', sub: W.name, text: 'Hits 20% harder. You can take this as often as you like.', n: 0 }; const Q = ROUTES[o.id][o.r]; return { name: Q.name, sub: W.name, text: Q.steps[o.n - 1], n: o.n, of: 3, gold: o.n > 2 };
 };
 
 /* ---------- enemies ---------- */
+// cost: how much of a room's budget it takes. from: the room it first turns up in, counted through all sectors. most: how many at once
 export const WILD = {
   crawler: { name: 'Crawler', hp: 28, speed: 136, turn: 5, r: 16, dmg: 4, cost: 1, from: 1 },
-  bomber: { name: 'Bomb carrier', hp: 60, speed: 96, turn: 3, r: 22, dmg: 30, cost: 2.5, from: 2 },
-  guard: { name: 'Shield carrier', hp: 120, speed: 66, turn: .34, r: 28, dmg: 6, cost: 5, from: 3 },
-  crusher: { name: 'Crusher', hp: 1700, speed: 78, turn: 1.1, r: 54, dmg: 28, cost: 0, from: 99 }
+  gunner: { name: 'Gunner', hp: 44, speed: 92, turn: 3.4, r: 20, dmg: 5, cost: 2, from: 1, most: 5 },
+  bomber: { name: 'Bomb carrier', hp: 60, speed: 96, turn: 3, r: 22, dmg: 28, cost: 2.5, from: 2, most: 6 },
+  jumper: { name: 'Jumper', hp: 50, speed: 90, turn: 4, r: 19, dmg: 11, cost: 2.5, from: 3, most: 5 },
+  guard: { name: 'Shield carrier', hp: 80, shield: 80, speed: 62, turn: 1.6, r: 28, dmg: 5, cost: 4.5, from: 4, most: 3 },
+  ram: { name: 'Ram', hp: 105, speed: 80, turn: 2.4, r: 26, dmg: 14, cost: 4, from: 5, most: 3 },
+  mortar: { name: 'Mortar', hp: 70, speed: 58, turn: 2, r: 23, dmg: 11, cost: 4, from: 7, most: 3 },
+  carrier: { name: 'Carrier', hp: 130, speed: 58, turn: 1.8, r: 30, dmg: 6, cost: 5.5, from: 8, most: 3 },
+  mechanic: { name: 'Mechanic', hp: 58, speed: 104, turn: 4, r: 19, dmg: 0, cost: 4, from: 9, most: 2 },
+  sniper: { name: 'Sniper', hp: 46, speed: 72, turn: 2.6, r: 20, dmg: 16, cost: 4, from: 10, most: 3 },
+  crusher: { name: 'Crusher', hp: 2300, speed: 78, turn: 1.1, r: 54, dmg: 24, boss: true },
+  hive: { name: 'Hive', hp: 2300, speed: 46, turn: 1, r: 52, dmg: 8, boss: true },
+  tower: { name: 'Lighthouse', hp: 1700, speed: 0, turn: 0, r: 48, dmg: 9, boss: true }, pylon: { name: 'Generator', hp: 150, speed: 0, turn: 0, r: 24, dmg: 0 },
+  hammer: { name: 'Hammer', hp: 1250, speed: 92, turn: 1.6, r: 40, dmg: 20, boss: true }, needle: { name: 'Needle', hp: 950, speed: 84, turn: 2, r: 32, dmg: 14, boss: true }
 };
-export const FRONT = 1.15, BOMB_R = 105;          // half the angle a shield covers, and the reach of a bomb carrier
-export const tough = (sector, room) => (1 + .1 * (room - 1)) * 1.65 ** (sector - 1), mean = (sector, room) => (1 + .04 * (room - 1)) * 1.3 ** (sector - 1);
-export const budget = (room, crew, hard) => (8 + 3.5 * room) * [1, 1, 2.1, 3.4, 4.8][crew] * (hard ? 1.55 : 1);
+export const BOSSES = { crusher: { name: 'Crusher', list: ['crusher'] }, hive: { name: 'Hive', list: ['hive'] }, tower: { name: 'Lighthouse', list: ['tower'] }, twins: { name: 'Hammer and Needle', list: ['hammer', 'needle'] } };
+export const BOMB_R = 105, OPEN = 6, ELITE = 1.4;  // reach of a bomb carrier, seconds a broken shield stays down, size of an elite
+export const tough = (sector, room) => (1 + .11 * (room - 1)) * 2.1 ** (sector - 1) * 1.3 ** Math.max(0, sector - 3), mean = (sector, room) => (1 + .04 * (room - 1)) * 1.32 ** (sector - 1) * 1.12 ** Math.max(0, sector - 3);
+export const budget = (sector, room, crew) => (8 + 9 * room + 34 * (sector - 1)) * [1, 1, 1.8, 2.6, 3.3][crew], MOST = 48; // MOST: enemies in the room at the same time
 
-// What is behind a gate, and how much it pays: worth so many destroyed mechs in your own division.
+/* ---------- gates ---------- */
 export const DOORS = {
-  fight: { name: 'Fight', text: '1 upgrade', pay: 1.1, picks: 1 }, hard: { name: 'Hard fight', text: '2 upgrades', pay: 2.2, picks: 2 }, repair: { name: 'Repair bay', text: 'Repairs you, no upgrade', pay: 0, picks: 0 },
-  boss: { name: 'Boss', text: '2 upgrades', pay: 5, picks: 2 }, on: { name: 'Next sector', text: 'Harder, pays more' }, home: { name: 'Go home', text: 'Keep everything' }
+  start: { name: 'Start' }, fight: { name: 'Fight', text: '2 upgrades', picks: ['', ''] }, hard: { name: 'Hard fight', text: '3 upgrades', picks: ['', '', ''] }, elite: { name: 'Elite', text: '1 strong upgrade, 1 normal', picks: ['gold', ''] },
+  hold: { name: 'Hold out', text: 'Last 40 seconds: 3 upgrades', picks: ['', '', ''] }, repair: { name: 'Repair bay', text: 'Repairs you fully', picks: [] }, shop: { name: 'Workshop', text: 'Trade in a weapon', picks: ['swap'] },
+  pact: { name: 'Bargain', text: 'Something strong, at a price', picks: ['pact'] }, vault: { name: 'Storage', text: 'Break crates against the clock: up to 3 upgrades', picks: [] },
+  boss: { name: 'Boss', text: '4 upgrades, 1 of them strong', picks: ['gold', '', '', ''] }, on: { name: 'Next sector', text: 'Everything gets tougher' }, home: { name: 'Go home', text: 'Keep everything' }
 };
+// What makes a hard fight hard.
+export const TWISTS = { swarm: 'Twice as many, but weaker', fast: 'Fast enemies', shields: 'Everyone has a shield', bombs: 'Enemies explode when destroyed', rain: 'Shells fall from above', big: 'Fewer, but much bigger' };
+export const HOLD = 40, VAULT = 22, CRATES = 12; // seconds you have to hold out, seconds in the storage room, and crates in it
+// Only bosses pay, and not much: worth so many destroyed mechs in your own division. After the last sector you play on for the record.
+export const PAY = [0, 1.2, 1.6, 2.4], payOf = sector => PAY[sector] || 0;
+export const better = (a, b) => !a || b && (b[0] - a[0] || b[1] - a[1] || b[2] - a[2]) > 0 ? b : a; // best run: [sector, room, enemies destroyed]

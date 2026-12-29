@@ -1,5 +1,6 @@
 // A player's progress. It is kept on the player's own PC, so both sides use these rules:
 // the browser to buy things, and every server to check a profile before letting it in.
+import { better } from './run.js';
 import { MECHS, WEAPONS, PAINTS, MAX_UP, SP_CARRY, SP_COST, slots, free, upCost, magOf, divOf, deathCost, salvageOf, MIN_HP, DIVISIONS } from './defs.js';
 
 export const START_CREDITS = 200, STORE = 10; // STORE: how many magazines of ammo you can keep
@@ -33,7 +34,7 @@ export function check(raw) {
   if (p.credits + worth(p) > START_CREDITS + p.earned) return null;                             // owns more than it ever earned
   if (p.salvage + built(p) > p.salvaged || p.salvaged > scrapCap(p)) return null;
   if (p.earned > earnCap(p)) return null;               // earned more than its play time allows
-  if (p.best > p.kills * 24) return null; return p;                                             // rated higher than its wins allow
+  if (p.best > p.kills * 24) return null; if (Array.isArray(raw.run) && raw.run.length === 3 && raw.run.every(v => Number.isInteger(v) && v >= 0 && v < 1e6)) p.run = [...raw.run]; return p;                                             // rated higher than its wins allow
 }
 
 // Your progress is kept twice: in a file and in the browser. If one of them stopped being saved, the other is further along.
@@ -44,7 +45,7 @@ export function accept(old, raw) {
   const p = check(raw); if (!p || p.id !== old.id || ['earned', 'kills', 'deaths', 'crates', 'time', 'best', 'credits', 'salvaged', 'armor', 'shield'].some(k => p[k] < old[k])) return null;
   if (p.salvage < Math.max(0, old.salvage + p.salvaged - old.salvaged - (p.deaths - old.deaths) * deathCost(DIVISIONS.length - 1))) return null; // only being destroyed costs salvage
  
-  if (!old.mechs.every(m => p.mechs.includes(m)) || !Object.entries(old.arms).every(([id, a]) => p.arms[id] && p.arms[id].p >= a.p && p.arms[id].m >= a.m)) return null; return { ...p, name: old.name, tag: old.tag };
+  if (!old.mechs.every(m => p.mechs.includes(m)) || !Object.entries(old.arms).every(([id, a]) => p.arms[id] && p.arms[id].p >= a.p && p.arms[id].m >= a.m)) return null; if (p.run || old.run) p.run = better(old.run, p.run); return { ...p, name: old.name, tag: old.tag };
 }
 
 const build = (p, n) => { if (p.salvage < n) return 'You need ' + (n - p.salvage) + ' more salvage.'; p.salvage -= n; return null; };

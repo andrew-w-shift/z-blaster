@@ -2,7 +2,7 @@
 import assert from 'node:assert';
 import { TICK, W, H, WEAPONS } from '../public/shared/defs.js';
 import { GATES, cast, wrap, UP, DOWN, LEFT, RIGHT, FIRE, AIM, SPECIAL } from '../public/shared/sim.js';
-import { ROUTES, options, apply, newUp, tune, deal } from '../public/shared/run.js';
+import { ROUTES, EXTRA, GOLD, PACT, FIRST, WILD, BOSSES, HANDS, options, apply, newUp, tune, deal, label, steps, better } from '../public/shared/run.js';
 import { newProfile, check, accept } from '../public/shared/profile.js';
 process.env.BOTS = 0; const { World } = await import('../server/world.js'), { route } = await import('../server/bots.js');
 const copy = o => JSON.parse(JSON.stringify(o)); let who = 0;
@@ -11,57 +11,114 @@ export function player(world, mech = 'scout', want = null) { // want: [weapon, r
   P.conn = { send(o) { P.log.push(o); }, raw(s) { P.bytes += s.length; if (s.startsWith('{"t":"s"')) { P.n++; for (const v of JSON.parse(s).ev) P.ev[v[0]] = (P.ev[v[0]] || 0) + 1; } }, leave() { const e = P.e, C = e.crew; P.out = C.bank(e, pilot); C.leave(e); } };
   P.e = world.salvage({ name: pilot.name, tag: '', mech, rating: 0, paint: 'steel', arms: pilot.arms, armor: 1, shield: 1, special: 3, conn: P.conn, pilot }); return P;
 }
+const BEST = { saw: 60, gun: 230, shotgun: 170, cannon: 240, flame: 125, arc: 200, gatling: 230, rocket: 260, laser: 300, sticky: 170, rail: 320, plasma: 250, harpoon: 240, tar: 200, mine: 90, shock: 140, coil: 150 }; // a good distance for every weapon
+export function pickCard(P) {
+  const e = P.e, q = e.offers[0], L = q?.list; if (!L) return; const fav = P.want, w = e.up.w, v = o => o.k === 'first' ? (fav && o.id === fav[0] ? 9 : ['gun', 'shotgun', 'gatling', 'flame', 'laser', 'rocket'].includes(o.id) ? 2 : 1) : o.k === 'route' ? 3 + o.n * .8 + w[o.id].reduce((a, b) => a + b, 0) * .2 + (fav && o.id === fav[0] && o.r === fav[1] ? 5 : 0) : o.k === 'gold' ? 7 : o.k === 'weapon' ? (Object.keys(w).length < 2 ? 3 : 1) : o.k === 'pact' ? (o.id === 'glass' ? 1 : 2) : o.id === 'armor' || o.id === 'shield' ? 3.4 : 3 + o.n * .2;
+  if (q.type === 'swap') return e.crew.choose(e, -2); e.crew.choose(e, L.indexOf([...L].sort((a, b) => v(b) - v(a) + Math.random() * .8 - .4)[0]));
+}
 export function act(P, skill = 1) {
   const e = P.e, R = e.room; if (!R || e.down) return; const s = e.s; let mx = 0, my = 0, aim = P.aim || 0, k = AIM; const go = (x, y) => { const [a, b] = route(R.A, s.x, s.y, x, y), d = Math.hypot(a - s.x, b - s.y) || 1; mx = (a - s.x) / d; my = (b - s.y) / d; };
-  if (R.phase === 'clear') {
-    if (e.offers.length && e.offers[0]) { const L = e.offers[0], v = o => P.want && o.id === P.want[0] ? o.k === 'weapon' ? 9 : o.r === P.want[1] ? 8 : 1 : o.k === 'route' ? 2 + o.n + e.up.w[o.id].reduce((a, b) => a + b, 0) * .1 : o.k === 'extra' && o.id === 'armor' ? 2.5 : 1; e.crew.choose(e, L.indexOf([...L].sort((a, b) => v(b) - v(a))[0])); }
-    const x = R.exits.map((q, i) => [{ repair: 5, fight: 3, hard: e.hp > e.max * .6 ? 4 : 1, boss: 3, on: P.stop ? 0 : 3, home: P.stop ? 9 : 1 }[q] || -1, i]).sort((a, b) => b[0] - a[0])[0][1]; go(GATES[x].x, GATES[x].y);
+  if (R.phase !== 'fight') {
+    if (e.offers.length && R.tick % 4 === 0) pickCard(P); const V = { repair: 5, fight: 3, hold: 2.5, elite: e.hp > e.max * .6 ? 4 : 1, hard: e.hp > e.max * .6 ? 3.5 : 1, vault: 4.5, pact: 3.2, shop: 1, boss: 3, on: P.stop ? 0 : 3, home: P.stop ? 9 : 1 };
+    if (R.phase === 'clear') { const x = R.exits.map((q, i) => [q ? V[q.split(':')[0]] : -1, i]).sort((a, b) => b[0] - a[0])[0][1]; go(GATES[x].x, GATES[x].y); }
   } else {
-    const foes = R.foes.map(q => [Math.hypot(q.s.x - s.x, q.s.y - s.y), q]).sort((a, b) => a[0] - b[0]), hurt = R.crew.find(q => q.down); let f = foes.find(([, q]) => !cast(R.A, s.x, s.y, q.s.x, q.s.y)) || foes[0];
-    if (f) { const [d, q] = f, own = Object.keys(e.up.w), ready = id => own.includes(id) && (!e.W[id].mag || e.mag[id] > 0), fav = P.want?.[0]; let w = 'gun'; if (d < 95 && !(fav === 'gun')) w = 'saw'; if (ready('shotgun') && d < 210) w = 'shotgun'; if (fav && ready(fav) && d < (e.W[fav].range || 70) + (fav === 'saw' ? 40 : 0)) w = fav; if (R.tick % 6 === 0) R.pick(e, w);
-      const D = R.D(e, e.w), lead = D.speed ? d / D.speed : 0; aim = Math.atan2(q.s.y + q.s.vy * lead - s.y, q.s.x + q.s.vx * lead - s.x) + (Math.random() - .5) * .5 * (1 - skill); const keep = e.w === 'saw' && D.kind !== 'blade' ? 52 : q.kind === 'crusher' ? 260 : 190; if (Math.abs(wrap(aim - s.h)) < .3) k |= FIRE; if (D.kind === 'lob' && e.charge > Math.min(.95, (d - D.near) / (D.range - D.near))) k &= ~FIRE;
-      let ax = 0, ay = 0; for (const [g, o] of foes) if (g < 150) { ax -= (o.s.x - s.x) / g * (150 - g) / 60; ay -= (o.s.y - s.y) / g * (150 - g) / 60; } const t = Math.sin(R.tick / 70 + who) > 0 ? .8 : -.8, ux = (q.s.x - s.x) / d, uy = (q.s.y - s.y) / d; const near = q.kind === 'guard' ? 95 : keep; if (d > near + 40) go(q.s.x, q.s.y); else { mx = ax - uy * t; my = ay + ux * t; } if (e.w === 'saw' && D.kind !== 'blade') { mx = ux * (d > 50); my = uy * (d > 50); }
-      for (const w of R.warns) { const g = Math.hypot(w.x - s.x, w.y - s.y) || 1; if (g < w.r + 40) { mx = (s.x - w.x) / g; my = (s.y - w.y) / g; } } const B = q.brain; if (B.act === 'charge') { const side = Math.sign(Math.cos(B.a) * (s.y - q.s.y) - Math.sin(B.a) * (s.x - q.s.x)) || 1; mx = -Math.sin(B.a) * side; my = Math.cos(B.a) * side; } if (q.brain.fuse > 0 && d < 170) { mx = -ux; my = -uy; }
+    const foes = R.foes.map(q => [Math.hypot(q.s.x - s.x, q.s.y - s.y), q]).sort((a, b) => a[0] - b[0]), hurt = R.crew.find(q => q.down), can = foes.filter(([, q]) => !(q.shield > 0)); let f = can.find(([, q]) => q.kind === 'pylon' && !cast(R.A, s.x, s.y, q.s.x, q.s.y, 6)) || can.find(([, q]) => !cast(R.A, s.x, s.y, q.s.x, q.s.y)) || can[0];
+    if (!f && R.crates.length) { const c = R.crates.map(c => [Math.hypot(c.x - s.x, c.y - s.y), c]).sort((a, b) => a[0] - b[0])[0]; f = [c[0], { s: { x: c[1].x, y: c[1].y, vx: 0, vy: 0 }, brain: {}, T: {}, kind: 'crate' }]; }
+    if (f) { const [d, q] = f, own = e.slot, score = id => { const D = e.W[id]; if (D.mag && e.mag[id] <= 0 && id !== e.w) return -5; return (e.up.w[id].reduce((a, b) => a + b, 0) + 1) * (d <= (id === 'shock' ? D.range : D.range || 110) ? 1 : .1) - (e.rl > 0 && id === e.w ? 3 : 0); }; if (R.tick % 10 === 0) { const w = [...own].sort((a, b) => score(b) - score(a))[0]; if (w !== e.w && (P.sw || 0) < R.tick) { P.sw = R.tick + 30; R.pick(e, w); } }
+      const D = R.D(e, e.w), lead = D.speed ? d / D.speed : 0; aim = Math.atan2(q.s.y + (q.s.vy || 0) * lead - s.y, q.s.x + (q.s.vx || 0) * lead - s.x) + (Math.random() - .5) * .5 * (1 - skill); const keep = Math.max(BEST[e.w] || 200, q.T.boss ? 170 : 0); if (Math.abs(wrap(aim - s.h)) < .3 && d < (D.range || 200) + 60) k |= FIRE; if (D.kind === 'lob' && e.charge > Math.min(.95, (d - D.near) / (D.range - D.near))) k &= ~FIRE;
+      let ax = 0, ay = 0; for (const [g, o] of foes) if (g < 150) { ax -= (o.s.x - s.x) / g * (150 - g) / 60; ay -= (o.s.y - s.y) / g * (150 - g) / 60; } const t = Math.sin(R.tick / 70 + who) > 0 ? .8 : -.8, ux = (q.s.x - s.x) / d, uy = (q.s.y - s.y) / d; if (d > keep + 40) go(q.s.x, q.s.y); else { mx = ax - uy * t; my = ay + ux * t; } if (keep < 70) { mx = ux * (d > 50); my = uy * (d > 50); }
+      for (const w of R.warns) { const g = Math.hypot(w.x - s.x, w.y - s.y) || 1; if (g < w.r + 40) { mx = (s.x - w.x) / g; my = (s.y - w.y) / g; } } for (const [g, o] of foes) { const B = o.brain; if ((B.lane > 0 || B.run || B.sight > 0) && g < 600) { const side = Math.sign(Math.cos(B.a) * (s.y - o.s.y) - Math.sin(B.a) * (s.x - o.s.x)) || 1, off = Math.abs(Math.cos(B.a) * (s.y - o.s.y) - Math.sin(B.a) * (s.x - o.s.x)); if (off < 90) { mx = -Math.sin(B.a) * side; my = Math.cos(B.a) * side; } } if (B.fuse > 0 && g < 170) { mx = (s.x - o.s.x) / g; my = (s.y - o.s.y) / g; } if (o.beams) for (let i = 0; i < o.beams; i++) { const a = o.s.h + i / o.beams * 6.283, rel = wrap(Math.atan2(s.y - o.s.y, s.x - o.s.x) - a); if (Math.sign(rel) === B.dir && Math.abs(rel) < 1) { mx = -uy * 0 + -(s.y - o.s.y) / g * B.dir; my = (s.x - o.s.x) / g * B.dir; } } }
       if (s.x < 60 && mx < 0 || s.x > W - 60 && mx > 0) { mx = 0; my ||= 1; } if (s.y < 60 && my < 0 || s.y > H - 60 && my > 0) { my = 0; mx ||= 1; } if (d < 120 && e.hp < e.max * .5) k |= SPECIAL; }
     for (const b of R.shots) if (b.o.side === 'wild') { const bx = s.x - b.x, by = s.y - b.y, g = Math.hypot(bx, by), v = Math.hypot(b.vx, b.vy), c = (bx * b.vy - by * b.vx) / v; if (g < 170 && bx * b.vx + by * b.vy > 0 && Math.abs(c) < 40) { mx = b.vy / v * (Math.sign(c) || 1); my = -b.vx / v * (Math.sign(c) || 1); break; } }
-    if (hurt && (!f || f[0] > 160)) go(hurt.s.x, hurt.s.y);
+    const kit = e.hp < e.max * .6 && R.items.find(i => i.k === 1 && Math.hypot(i.x - s.x, i.y - s.y) < 260); if (kit) go(kit.x, kit.y); if (hurt && (!f || f[0] > 160)) go(hurt.s.x, hurt.s.y);
   }
+  if (R.tick % 40 === 0) { if (P.was && Math.hypot(P.was[0] - s.x, P.was[1] - s.y) < 8 && (mx || my)) { P.free = 24; P.dir = Math.random() * 6.28; } P.was = [s.x, s.y]; } if (P.free > 0) { P.free--; mx = Math.cos(P.dir); my = Math.sin(P.dir); } // caught on a corner
   const n = Math.hypot(mx, my) || 1; mx /= n; my /= n; if (mx > .38) k |= RIGHT; else if (mx < -.38) k |= LEFT; if (my > .38) k |= DOWN; else if (my < -.38) k |= UP; P.aim = aim; R.input(e, [P.k = (P.k || 0) + 1, k, 0, 2, aim]);
 }
 // Plays until the run ends or this many rooms are done.
-export function play(crew, { rooms = 6, secs = 900, skill = 1, want = null, stop = true } = {}) {
-  const w = new World(), L = crew.map((m, i) => player(w, m, Array.isArray(want?.[0]) ? want[i] : want)), run = w.runs[0]; for (const p of L) p.stop = stop; let t = 0, most = 0, hp = []; const seen = new Set(); let last = null;
-  for (; t < secs * TICK && L.some(p => p.e.room); t++) { if (run.room !== last) { last = run.room; hp.push([run.n, run.kind, Math.round(t / TICK), L.map(p => Math.round(p.e.hp / p.e.max * 100)).join('/')]); if (hp.length > rooms) break; } for (const p of L) act(p, skill); w.step(); most = Math.max(most, run.room.ents.length); for (const e of run.room.ents) { seen.add(e.kind); assert(Number.isFinite(e.s.x + e.s.y + e.hp), 'broken numbers for ' + (e.kind || e.name)); assert(e.s.x >= 0 && e.s.x <= W && e.s.y >= 0 && e.s.y <= H, 'out of the arena: ' + e.name); } }
-  return { L, run, w, secs: t / TICK, most, hp, seen, won: run.sector > 1 || hp.some(q => q[1] === 'boss') && L.some(p => p.log.some(o => o.m?.startsWith('Boss destroyed'))) };
+export function play(crew, { rooms = 6, secs = 900, skill = 1, want = null, stop = true, slow = null } = {}) {
+  const w = new World(), L = crew.map((m, i) => player(w, m, Array.isArray(want?.[0]) ? want[i] : want)), run = w.runs[0]; for (const p of L) p.stop = stop; let t = 0, most = 0, hp = [], long = 0; const seen = new Set(), kinds = new Set(); let last = null;
+  for (; t < secs * TICK && L.some(p => p.e.room); t++) { if (run.room !== last) { last = run.room; kinds.add(run.kind); hp.push([run.sector + '.' + run.n, run.kind, Math.round(t / TICK), L.map(p => Math.round(p.e.hp / p.e.max * 100)).join('/')]); if (hp.length > rooms) break; } for (const p of L) act(p, skill); const t0 = performance.now(); w.step(); long = Math.max(long, performance.now() - t0); most = Math.max(most, run.room.ents.length); for (const e of run.room.ents) { seen.add(e.kind); assert(Number.isFinite(e.s.x + e.s.y + e.hp), 'broken numbers for ' + (e.kind || e.name)); assert(e.s.x >= 0 && e.s.x <= W && e.s.y >= 0 && e.s.y <= H, 'out of the arena: ' + e.name); } }
+  return { L, run, w, secs: t / TICK, most, hp, seen, kinds, long, won: run.sector > 1 || L.some(p => p.log.some(o => o.m?.startsWith('Boss destroyed'))) };
 }
 
-if (process.argv[1]?.endsWith('salvage.js')) {
-  // upgrades: every route can be finished, only one per weapon, and there are always three different ones to choose from
-  for (const id of Object.keys(ROUTES)) for (let r = 0; r < ROUTES[id].length; r++) { const up = newUp(); up.w[id] ||= ROUTES[id].map(() => 0); for (let n = 1; n < 4; n++) { const o = options(up).find(o => o.k === 'route' && o.id === id && o.r === r); assert.equal(o.n, n); apply(up, o); assert(tune(id, up).dmg > 0); } for (let q = 0; q < ROUTES[id].length; q++) if (q !== r) up.w[id][q] = 2; assert(!options(up).some(o => o.k === 'route' && o.id === id), id + ' can finish two routes'); }
-  for (let i = 0; i < 300; i++) { const up = newUp(); for (let n = 0; n < 40; n++) { const L = deal(up); assert(L.length === 3 && new Set(L.map(o => JSON.stringify(o))).size === 3 || n > 20); if (n < 1) assert(L.some(o => o.k === 'weapon')); if (!L.length) break; apply(up, L[Math.floor(Math.random() * L.length)]); } }
-  // what the last steps do. A quiet room without walls, and enemies that only stand there
-  const set = (id, lv, foes, more = {}) => { const w = new World(), p = player(w, 'hunter'), e = p.e, R = e.room; R.flow = () => {}; R.A.obs = more.obs || []; e.up.w[id] = lv; e.crew.fit(e); for (const k in e.up.w) e.mag[k] = e.W[k].mag; Object.assign(e.s, { x: 400, y: 380, h: 0 }); e.prot = 0; const L = foes.map(([k, x, y, h = Math.PI]) => { const q = R.spawn(k, 1); q.hp = q.max = more.hp || 900; q.prot = 0; Object.assign(q.s, { x, y, h }); return q; }); if (!more.brain) R.drive = q => { q.btn = 0; return true; }; R.pick(e, id); let n = 0; return { w, p, e, R, L, run(t, b = FIRE, aim = 0) { for (let i = 0; i < t * TICK; i++) { R.input(e, [++n, AIM | (typeof b === 'function' ? b(e) : b), 0, 0, aim]); w.step(); } return this; } }; };
-  const lost = q => q.max - q.hp, throwTar = e => e.charge > .4 ? 0 : FIRE;
-  { const t = set('saw', [3, 0, 0], [['crawler', 452, 380]]); t.e.hp = 40; t.run(2); assert(t.e.hp > 48, 'the saw does not repair'); }
-  { const t = set('saw', [0, 3, 0], [['crawler', 340, 380], ['crawler', 400, 320]]); t.R.pick(t.e, 'gun'); t.run(2, 0); assert(t.L.every(q => lost(q) > 20), 'the blades do not circle'); }
-  { const t = set('saw', [0, 0, 3], [['crawler', 560, 380], ['crawler', 640, 384]]).run(1.6); assert(t.L.every(q => lost(q) > 40), 'the thrown blade misses'); t.run(2, 0); assert.equal(t.R.shots.length, 0, 'the blade never comes back'); }
-  { const wall = { x: 600, y: 380, w: 13, h: 120, k: 'wall', g: 1, up: true }, t = set('gun', [3, 0, 0], [['crawler', 330, 200]], { obs: [wall] }).run(4); assert(t.p.ev.turn > 10 && lost(t.L[0]) > 25, 'bullets do not bounce to an enemy'); const u = set('gun', [0, 0, 0], [['crawler', 330, 200]], { obs: [{ ...wall }] }).run(4); assert.equal(lost(u.L[0]), 0); }
-  { const n = lv => { const t = set('gun', lv, [['crawler', 700, 380]], { hp: 9999 }).run(8); return lost(t.L[0]); }, a = n([0, 0, 0]), b = n([0, 3, 0]); assert(b > a * 2.2, 'Spin-up is not faster: ' + a + ' ' + b); }
-  { const n = hp => set('gun', [0, 0, 3], [['crawler', 600, 380], ['crawler', 625, 425], ['crawler', 680, 425]], { hp }).run(4).L.filter(q => q.hp <= 0).length; assert.equal(n(14), 3, 'explosions do not spread'); assert.equal(n(8), 1, 'an ordinary bullet set off an explosion'); }
-  { const t = set('shotgun', [2, 0], [['crawler', 1100, 380]]); t.e.s.x = 1000; t.run(1); assert(t.p.ev.slam > 0, 'no slam against the outer wall'); const v = set('shotgun', [2, 0], [['crawler', 520, 380]], { obs: [{ x: 600, y: 380, w: 13, h: 120, k: 'wall', g: 1, up: true }] }).run(1); assert(v.p.ev.slam > 0, 'no slam against a wall inside'); const u = set('shotgun', [3, 0], [['crawler', 520, 380], ['crawler', 575, 380]]).run(1); assert(u.p.ev.slam > 0 && lost(u.L[1]) >= 24, 'enemies do not crash into each other'); }
-  { const n = lv => lost(set('shotgun', lv, [['guard', 500, 380, 0]], { hp: 9999 }).run(.4).L[0]), a = n([0, 0]), b = n([0, 3]); assert(b > a * 2.5, 'Double barrel is weak: ' + a + ' ' + b); }
-  { const t = set('harpoon', [3, 0], [['crawler', 560, 380], ['crawler', 620, 380], ['crawler', 680, 380]]).run(1.4); assert(t.L.every(q => Math.hypot(q.s.x - t.e.s.x, q.s.y - t.e.s.y) < 150), 'Chain leaves someone behind'); }
-  { const t = set('harpoon', [0, 3], [['guard', 700, 380], ['crawler', 715, 440]]).run(1.2); assert(t.p.ev.land && t.e.s.x > 560 && lost(t.L[1]) > 20, 'no leap'); }
-  { const t = set('tar', [3, 0], [['guard', 620, 380]]).run(5, throwTar); assert(t.p.ev.lit && lost(t.L[0]) > 60, 'the tar does not burn'); }
-  { const t = set('tar', [0, 3], [['crawler', 620, 380]], { brain: true }); t.e.max = t.e.hp = 1e4; t.L[0].st.speed = 0; t.run(1.4, throwTar).run(1.6, 0); assert(t.L[0].held > 0 && t.p.ev.stuck, 'hard tar does not hold'); const x = t.L[0].s.x; t.L[0].st.speed = 150; t.run(.5, 0); assert(Math.abs(t.L[0].s.x - x) < 6); }
-  // a shield stops shots from the front, but not from behind
-  { const n = h => lost(set('gun', [0, 0, 0], [['guard', 560, 380, h]]).run(2).L[0]); assert.equal(n(Math.PI), 0); assert(n(0) > 30); }
+// A quiet room without walls, with enemies that only stand there.
+export function stage(id, lv, foes, more = {}) {
+  const w = new World(), p = player(w, 'hunter'), e = p.e, R = e.room; R.flow = () => {}; R.phase = 'fight'; R.type = 'fight'; R.A.obs = more.obs || []; e.offers = []; e.up.w = { [id]: [...lv] }; Object.assign(e.up.x, more.x); e.crew.fit(e); e.mag[id] = e.W[id].mag; Object.assign(e.s, { x: 400, y: 380, h: 0 }); e.prot = 0; if (more.hp0) e.hp = more.hp0;
+  const L = foes.map(([k, x, y, h = Math.PI]) => { const q = R.spawn(k, { x, y }); q.hp = q.max = more.hp || 900; q.prot = 0; if (!more.sh) q.sh = q.shMax = 0; Object.assign(q.s, { x, y, h }); return q; }); if (!more.brain) R.drive = q => { q.btn = 0; return true; }; let n = 0;
+  return { w, p, e, R, L, run(t, b = FIRE, aim = 0) { for (let i = 0; i < t * TICK; i++) { R.input(e, [++n, AIM | (typeof b === 'function' ? b(e) : b), 0, 0, aim]); w.step(); } return this; } };
+}
+
+
+const part = process.argv[1]?.replace(/\\/g, '/').endsWith('test/salvage.js') ? process.argv[2] || 'all' : '';
+const lost = q => q.max - q.hp + q.shMax - q.sh, held = far => e => e.charge > far ? 0 : FIRE;
+if (part === 'all' || part === 'rules') {
+  // the cards
+  assert.equal(Object.keys(ROUTES).length, Object.keys(WEAPONS).length, 'a weapon has no routes');
+  for (const [id, L] of Object.entries(ROUTES)) { assert.equal(L.length, 3); for (const R of L) { assert.equal(R.steps.length, 3); assert.equal(R.fn.length, 3); } assert(id in WEAPONS); }
+  for (const G of Object.values(GOLD)) assert(G.needs.every(q => EXTRA[q]));
+  for (let i = 0; i < 400; i++) {
+    const up = newUp(), first = deal(up, 'first'); assert.equal(new Set(first.map(o => o.id)).size, 3); assert(first.every(o => FIRST.includes(o.id))); apply(up, first[0]); assert.deepEqual(Object.keys(up.w), [first[0].id]);
+    for (let n = 0; n < 60; n++) {
+      const type = ['', '', '', 'gold', 'pact', 'swap'][Math.floor(Math.random() * 6)], L = deal(up, type, 3); if (type !== 'pact') assert.equal(L.length, 3, 'too few cards: ' + type); assert.equal(new Set(L.map(o => JSON.stringify(o))).size, L.length, 'the same card twice'); if (!L.length) continue;
+      for (const o of L) { const l = label(o); assert(l.name && l.text && l.sub, 'a card without words: ' + JSON.stringify(o)); if (o.k === 'gold') assert(GOLD[o.id].needs.every(q => up.x[q])); if (o.k === 'extra') assert(o.n <= EXTRA[o.id].max); } apply(up, L[Math.floor(Math.random() * L.length)]);
+      assert(Object.keys(up.w).length <= HANDS, 'more weapons than you can carry'); for (const id in up.w) { assert(up.w[id].slice(0, 3).every(n => n >= 0 && n < 4)); const D = tune(id, up); for (const k of ['dmg', 'cd', 'range', 'splash', 'rl', 'mag', 'n', 'fan']) assert(D[k] === undefined || Number.isFinite(D[k]), id + ' has a broken ' + k); assert(D.cd > 0 || D.kind); }
+    }
+  }
+  assert.deepEqual(better([1, 3, 20], [2, 1, 5]), [2, 1, 5]); assert.deepEqual(better([2, 1, 9], [2, 1, 5]), [2, 1, 9]); assert.deepEqual(better(null, [1, 1, 0]), [1, 1, 0]);
+
+  // every route of every weapon hurts a group of enemies, and the last step more than the first weapon
+  for (const id of Object.keys(ROUTES)) for (let r = 0; r < 3; r++) {
+    const lv = [0, 0, 0]; lv[r] = 3; const D = tune(id, { w: { [id]: lv }, x: {} }), near = ['saw', 'shock', 'mine', 'coil', 'flame'].includes(id), d = near ? 62 : 150, foes = [['ram', 400 + d, 380], ['ram', 400 + d + 40, 440], ['ram', 400 + d + 40, 320]];
+    const t = stage(id, lv, foes, { hp: 5e5 }); if (id === 'mine') t.e.s.h = Math.PI; for (let i = 0; i < 5; i++) t.run(1, D.kind === 'lob' ? held(.12) : FIRE, id === 'mine' ? Math.PI : 0); const sum = t.L.reduce((s, q) => s + lost(q), 0); assert(sum > 40, id + ' ' + ROUTES[id][r].name + ' does hardly anything: ' + Math.round(sum));
+  }
+
+  // what single steps promise
+  { const t = stage('saw', [2, 0, 0], [['ram', 452, 380]], { hp: 5e4 }); t.e.hp = 40; t.run(2); assert(t.e.hp > 48, 'the saw does not repair'); }
+  { const t = stage('saw', [0, 3, 0], [['ram', 330, 380], ['ram', 400, 310]], { hp: 5e4 }).run(2, 0); assert(t.L.every(q => lost(q) > 10), 'the blades of the saw do not circle'); }
+  { const t = stage('saw', [0, 0, 3], [['ram', 560, 380], ['ram', 640, 384]], { hp: 5e4 }).run(1.6); assert(t.L.every(q => lost(q) > 40), 'the thrown blade misses'); t.run(2.5, 0); assert.equal(t.R.shots.length, 0, 'the blade never comes back'); }
+  { const wall = { x: 600, y: 380, w: 13, h: 120, k: 'wall', g: 1, up: true }, t = stage('gun', [3, 0, 0], [['ram', 330, 200]], { hp: 5e4, obs: [wall] }).run(4); assert(t.p.ev.turn > 10 && lost(t.L[0]) > 25, 'bullets do not bounce to an enemy'); }
+  { const n = lv => lost(stage('gun', lv, [['ram', 700, 380]], { hp: 5e5 }).run(8).L[0]), a = n([0, 0, 0]), b = n([0, 3, 0]); assert(b > a * 1.8, 'Spin-up is not faster: ' + a + ' ' + b); }
+  { const t = stage('shotgun', [2, 0, 0], [['crawler', 1100, 380]], { hp: 5e4 }); t.e.s.x = 1000; t.run(1.2); assert(t.p.ev.slam > 0, 'no slam against the wall'); }
+  { const t = stage('flame', [0, 0, 3], [['ram', 480, 380]], { hp: 5e4 }).run(3); assert(t.L[0].cold > 0 && t.R.row(t.L[0]) && t.L[0].mark & (128 | 256), 'the freezer does not cool'); let ice = false; for (let i = 0; i < 40 && !ice; i++) { t.run(.1); ice = t.L[0].frozen > 0; } assert(ice, 'the freezer does not freeze'); }
+  { const t = stage('flame', [2, 0, 0], [['ram', 480, 380], ['ram', 560, 400], ['ram', 640, 420]], { hp: 5e4 }).run(6); assert(t.L[2].burnT > 0 || lost(t.L[2]) > 0, 'fire does not spread'); }
+  { const t = stage('harpoon', [3, 0, 0], [['crawler', 560, 380], ['crawler', 620, 380], ['crawler', 680, 380]], { hp: 5e4 }).run(1.4); assert(t.L.every(q => Math.hypot(q.s.x - t.e.s.x, q.s.y - t.e.s.y) < 150), 'Chain leaves someone behind'); }
+  { const t = stage('harpoon', [0, 3, 0], [['ram', 700, 380], ['crawler', 715, 440]], { hp: 5e4 }).run(1.2); assert(t.p.ev.land && t.e.s.x > 560 && lost(t.L[1]) > 20, 'no leap'); }
+  { const t = stage('tar', [3, 0, 0], [['ram', 620, 380]], { hp: 5e4 }).run(5, held(.4)); assert(t.p.ev.lit && lost(t.L[0]) > 60, 'the tar does not burn'); }
+  { const t = stage('plasma', [0, 3, 0], [['crawler', 600, 300], ['crawler', 600, 460], ['ram', 620, 380]], { hp: 5e4 }).run(2.2); assert(t.p.ev.hole && Math.hypot(t.L[0].s.x - t.L[1].s.x, t.L[0].s.y - t.L[1].s.y) < 110, 'the black hole does not pull'); }
+  { const t = stage('coil', [3, 0, 0], [['ram', 700, 90]], { hp: 5e4 }); for (let i = 0; i < 8; i++) { t.e.s.x = 300 + i * 40; t.run(1.5); } assert(t.R.coils.length > 2, 'not enough coils'); }
+
+  // upgrades that work on everything
+  const idle = (x, foes, secs = 6, more = {}) => stage('gun', [0, 0, 0], foes, { x, hp: 5e4, ...more }).run(secs, 0);
+  assert(lost(idle({ blades: 3 }, [['ram', 470, 380]]).L[0]) > 40, 'blades do nothing'); assert(lost(idle({ drone: 2 }, [['ram', 600, 380]]).L[0]) > 40, 'drones do nothing'); assert(lost(idle({ rack: 2 }, [['ram', 700, 380]], 9).L[0]) > 40, 'missiles do nothing'); assert(lost(idle({ storm: 1 }, [['ram', 700, 380]]).L[0]) > 60, 'no lightning'); assert.equal(lost(idle({}, [['ram', 700, 380]]).L[0]), 0);
+  { const t = stage('gun', [0, 0, 0], [['ram', 560, 380], ['ram', 590, 420]], { x: { burn: 2, zap: 3 }, hp: 5e4 }).run(3); assert(t.L[0].burnT > 0, 'Hot rounds do not burn'); assert(t.p.ev.bolt > 1 && lost(t.L[1]) > 10, 'no sparks'); }
+  { const t = stage('gun', [0, 0, 0], [['crawler', 560, 380], ['crawler', 590, 400]], { x: { bang: 3 }, hp: 9 }).run(2); assert(t.L.every(q => q.hp <= 0), 'Fuel leak does not explode'); }
+  { const t = stage('gun', [0, 0, 0], [], { x: { spare: 1 } }), e = t.e; e.prot = 0; t.R.hurt(e, 1e4, null, ''); assert(!e.down && e.hp > 0, 'no spare mech'); e.prot = 0; t.R.hurt(e, 1e4, null, ''); assert(e.down); }
+
+  // shields: hold them down with fire and they break, wherever you stand
+  for (const h of [Math.PI, 0]) { const t = stage('gun', [0, 0, 0], [['guard', 560, 380, h]], { hp: 5e4, sh: true }), q = t.L[0], full = q.sh; assert(full > 0); t.run(1); assert(q.sh < full, 'the shield does not wear down'); t.run(9); assert(q.hp < q.max, 'the shield never breaks'); }
+  { const t = stage('gun', [0, 0, 0], [['guard', 560, 380]], { hp: 5e4, sh: true }), q = t.L[0]; t.R.hurt(q, q.sh, t.e, 'gun'); assert(q.sh === 0 && q.open > 5 && t.L[0].stun > 0); t.run(7, 0); assert.equal(q.sh, q.shMax, 'a broken shield never comes back'); }
+
+  // every enemy comes at you and hurts you, alone and as an elite
+  for (const [k, T] of Object.entries(WILD)) if (T.dmg) for (const elite of T.boss ? [false] : [false, true]) { const t = stage('gun', [0, 0, 0], [], { brain: true }); t.e.max = t.e.hp = 1e6; t.e.sh = t.e.shMax = 0; if (k === 'tower') t.R.pylons(); for (let i = 0; i < (T.boss ? 1 : 2); i++) t.R.spawn(k, { x: 720, y: 330 + i * 100 }, { elite }); t.run(15, 0); assert(t.e.hp < 1e6, k + ' never hurts anyone'); assert(t.R.ents.every(e => Number.isFinite(e.s.x))); }
+  { const t = stage('gun', [0, 0, 0], [['ram', 700, 380], ['mechanic', 800, 380]], { brain: true, hp: 5000 }); t.L[0].st.speed = t.L[0].base = 0; t.L[0].hp = 2000; t.e.max = t.e.hp = 1e6; t.run(3, 0); assert(t.L[0].hp > 2000, 'the mechanic repairs nobody'); }
+
   // a teammate gets you back up, nobody hurts a teammate, and someone who joins later catches up
-  { const w = new World(), a = player(w), b = player(w, 'tank'), R = a.e.room; assert.equal(b.e.room, R); R.flow = () => {}; Object.assign(a.e.s, { x: 400, y: 380 }); Object.assign(b.e.s, { x: 460, y: 380 }); a.e.prot = b.e.prot = 0; const hp = b.e.hp; R.hurt(b.e, 50, a.e, 'gun'); assert.equal(b.e.hp, hp); R.hurt(b.e, 1e4, null, ''); assert(b.e.down); for (let i = 0; i < 3.4 * TICK; i++) w.step(); assert(!b.e.down && b.e.hp > 1); w.runs[0].dealt = 4; assert.equal(player(w).e.offers.length, 3);
-    a.e.carry = 100; a.e.scrap = 10; a.pilot.kills = 5; assert(b.e.prot > 0, 'a repaired mech gets no protection'); const h = b.e.hp; R.hurt(b.e, 1e4, null, ''); assert.equal(b.e.hp, h); b.e.prot = 0; R.hurt(b.e, 1e4, null, ''); R.hurt(a.e, 1e4, null, ''); const c = w.runs[0].crew[2]; c.prot = 0; R.hurt(c, 1e4, null, ''); assert(w.runs[0].over); delete R.flow; for (let i = 0; i < 6 * TICK; i++) w.step(); assert.deepEqual(a.out, [50, 5]); assert.equal(w.runs.length, 0); }
+  { const w = new World(), a = player(w), b = player(w, 'tank'), R = a.e.room; assert.equal(b.e.room, R); R.flow = () => {}; R.phase = 'fight'; Object.assign(a.e.s, { x: 400, y: 380 }); Object.assign(b.e.s, { x: 460, y: 380 }); a.e.prot = b.e.prot = 0; const hp = b.e.hp; R.hurt(b.e, 50, a.e, 'gun'); assert.equal(b.e.hp, hp); R.hurt(b.e, 1e4, null, ''); assert(b.e.down); for (let i = 0; i < 3.4 * TICK; i++) w.step(); assert(!b.e.down && b.e.hp > 1, 'nobody gets repaired'); w.runs[0].dealt = 6; assert.equal(player(w).e.offers.length, 6);
+    a.e.carry = 100; a.e.scrap = 10; a.pilot.kills = 5; a.pilot.time = 1e4; for (const e of [...R.crew]) { e.prot = 0; R.hurt(e, 1e4, null, ''); } assert(w.runs[0].over); assert(a.log.some(o => o.t === 'end' && Array.isArray(o.dealt)), 'no summary at the end'); delete R.flow; for (let i = 0; i < 15 * TICK; i++) w.step(); assert.deepEqual(a.out, [100, 10], 'something was lost'); assert.equal(w.runs.length, 0); assert(a.pilot.run); }
+  // new cards, and keeping your weapons in a trade
+  { const w = new World(), p = player(w), e = p.e; const was = JSON.stringify(e.offers[0].list); assert.equal(e.rr, 2); e.crew.choose(e, -1); e.crew.choose(e, -1); e.crew.choose(e, -1); assert.equal(e.rr, 0); assert(e.offers.length === 1 && was); e.crew.choose(e, 0); e.crew.offer(e, ['swap', 'pact']); const own = JSON.stringify(e.up); e.crew.choose(e, -2); e.crew.choose(e, -2); assert.equal(JSON.stringify(e.up), own); assert.equal(e.offers.length, 0); }
+  // best runs travel with a profile, and nonsense does not
+  { const p = newProfile('test-salvage-0000best', 'Best'); p.run = [2, 3, 50]; assert.deepEqual(check(copy(p)).run, [2, 3, 50]); assert.equal(check({ ...copy(p), run: ['x', 1, 2] }).run, undefined); assert.deepEqual(accept(p, { ...copy(p), run: [1, 1, 1] }).run, [2, 3, 50]); }
+  console.log('salvage: ' + Object.keys(ROUTES).length * 9 + ' weapon steps, ' + (Object.keys(EXTRA).length + Object.keys(GOLD).length + Object.keys(PACT).length) + ' other upgrades, ' + Object.keys(WILD).length + ' enemies, shields, repairs and pay work');
+}
+if (part === 'all' || part === 'runs') {
+  // every kind of room can be finished
+  const doors = ['fight', 'hold', 'vault', 'repair', 'shop', 'pact', 'elite', ...['swarm', 'fast', 'shields', 'bombs', 'rain', 'big'].map(q => 'hard:' + q)];
+  const finish = (kind, boss) => { const w = new World(), p = player(w, 'tank'), C = p.e.crew, e = p.e; C.choose(e, 0); e.up.x = { power: 8, drone: 5, blades: 4, rack: 4, armor: 6 }; e.up.w = { gun: [0, 3, 3], laser: [3, 0, 3], shotgun: [0, 3, 0] }; C.fit(e); e.max = e.hp = 5e4; e.offers = []; if (boss) C.bosses = Array(9).fill(boss); C.n = 2; const R = C.next(kind, 2); let t = 0, most = 0; for (; t < 240 * TICK && R.phase !== 'clear'; t++) { act(p); w.step(); most = Math.max(most, R.foes.length); } assert.equal(R.phase, 'clear', kind + ' ' + (boss || '') + ' never ends: ' + R.foes.map(q => q.kind + ' ' + Math.round(q.hp)).slice(0, 5)); assert(R.exits.some(Boolean), 'no way on'); assert(e.hp > 0); return [Math.round(t / TICK), most, e]; };
+  const said = []; for (const k of doors) { const [t] = finish(k); said.push(k + ' ' + t + 's'); }
+  for (const b of Object.keys(BOSSES)) { const [t, , e] = finish('boss', b); assert(e.carry > 0 && e.scrap > 0, 'the boss pays nothing'); assert.equal(e.offers.length, 4); said.push(b + ' ' + t + 's'); } console.log('  ' + said.join(', '));
   // whole runs, alone and as a team
-  const show = (n, r) => console.log('  ' + n.padEnd(26) + (r.won ? 'won ' : 'lost') + ' after ' + Math.round(r.secs) + 's, room ' + r.run.n + ', up to ' + r.most + ' mechs, ' + Math.round(r.L[0].bytes / r.secs / 102.4) / 10 + ' KB/s, took home ' + r.L.map(p => p.out ? p.out.join('+') : '-').join(' / '));
-  const kinds = new Set(); for (const c of [['scout'], ['hunter'], ['tank'], ['scout', 'tank'], ['scout', 'hunter', 'tank', 'hunter']]) { const r = play(c); show(c.join(' + '), r); for (const k of r.seen) kinds.add(k); for (const p of r.L) { assert(check(copy(p.pilot)), 'the profile is refused after a run'); assert(accept(newProfile(p.pilot.id, p.pilot.name), copy(p.pilot))); assert.equal(p.pilot.hp.scout, 1); assert.equal(p.pilot.deaths, 0); assert.equal(p.pilot.special, 3); } }
-  assert(kinds.has('crawler') && kinds.has('bomber'));
-  console.log('salvage: upgrades, waves, gates, repairs and pay work');
+  const kinds = new Set(); let slow = 0; for (const c of [['scout'], ['hunter'], ['tank'], ['scout', 'tank'], ['scout', 'hunter', 'tank', 'hunter']]) { const r = play(c, { rooms: 16, secs: 700, stop: false }); slow = Math.max(slow, r.long); console.log('  ' + c.join(' + ').padEnd(32) + 'sector ' + r.run.sector + ', room ' + r.run.n + ' after ' + Math.round(r.secs) + 's, up to ' + r.most + ' mechs, ' + Math.round(r.L[0].bytes / r.secs / 102.4) / 10 + ' KB/s'); for (const k of r.seen) kinds.add(k); for (const p of r.L) { if (!p.out) p.conn.leave(); assert(check(copy(p.pilot)), 'the profile is refused after a run'); assert(accept(newProfile(p.pilot.id, p.pilot.name), copy(p.pilot))); assert.equal(p.pilot.deaths, 0); assert.equal(p.pilot.special, 3); assert(Array.isArray(p.pilot.run)); } }
+  assert(kinds.has('crawler') && kinds.has('gunner')); console.log('salvage: every room and every boss can be finished. Slowest tick ' + slow.toFixed(1) + ' ms');
 }

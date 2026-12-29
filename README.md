@@ -55,11 +55,14 @@ To play without a mouse, use the arrow keys to walk and turn, and X to fire. Set
 
 A second way to play, alone or with up to three others. Press **Salvage Run** in the hangar.
 
-- Clear five rooms full of enemies, then fight the boss. After that you can go home or carry on in a harder sector.
-- You start with only the Saw and the Machine Gun, whatever you own. After a room you choose one of three upgrades with the mouse or keys 1 to 3. Each weapon has two or three routes of three steps each, and the last step changes how it works.
-- The gates show what comes next. A hard fight pays more and gives two upgrades. A repair bay repairs you but gives none.
+- Clear five rooms full of enemies, then fight the boss of the sector. There are four bosses. After each one you can go home or carry on, and everything gets tougher.
+- You start by choosing one of three weapons and can carry three. All 17 weapons can turn up. Each has three routes of three steps, and the last step changes how the weapon works.
+- There are 21 upgrades that work on everything you carry, such as drones, circling blades and hits that set enemies on fire. Eight gold upgrades unlock when you have both of the upgrades they need. Six bargains give you something strong at a price.
+- The gates show what comes next: a fight, a hard fight with a twist, an elite, holding out against the clock, a storage room full of crates, a workshop, a bargain or a repair bay.
+- A blue dome is a shield. It turns red as you wear it down, and then it breaks. Red circles and lines show where something is about to hit.
 - If you are destroyed, a teammate can repair you by standing next to you. The run ends when everyone is down.
-- You take the credits and salvage home. If the run ends, or you leave during a fight, you keep half. Your own mech, weapons and ammo are never at risk.
+- Only bosses pay, and not much. You always keep it. Your best run is saved, and your own mech, weapons and ammo are never at risk.
+- Keys: 1 to 3 choose a card or a weapon, R deals new cards, and Tab shows everything you have collected.
 
 ## Where your progress is saved
 

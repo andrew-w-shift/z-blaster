@@ -24,7 +24,7 @@ export class Build {
   }
   box(w, h, d, mat, p, r, bevel = .8) { const c = Math.min(bevel * 1.2, w * .3, h * .3), x = w / 2, y = h / 2; return this.plate([[-x + c, -y], [x - c, -y], [x, -y + c], [x, y - c], [x - c, y], [-x + c, y], [-x, y - c], [-x, -y + c]], d, mat, p, r, { bevel: Math.min(bevel, d * .3) }); }
   // Turned part around Y. profile: [radius, height] pairs.
-  lathe(prof, mat, p, r, seg = 24, s) { const g = new THREE.LatheGeometry(prof.map(q => new THREE.Vector2(Math.max(q[0], .001), q[1])), seg); return this.put(g, mat, p, r, s, .5); }
+  lathe(prof, mat, p, r, seg = 24, s) { if (prof[0][1] > prof[prof.length - 1][1]) prof = [...prof].reverse(); const g = new THREE.LatheGeometry(prof.map(q => new THREE.Vector2(Math.max(q[0], .001), q[1])), seg); return this.put(g, mat, p, r, s, .5); }
   cyl(r0, r1, h, mat, p, r, seg = 20, b = .5) { b = Math.min(b, r0 * .4 + .01, h * .3); const c = Math.min(b, r1 * .5); const g = new THREE.LatheGeometry([[0, -h / 2], [r0 - b, -h / 2], [r0 - b, -h / 2], [r0, -h / 2 + b], [r0, -h / 2 + b], [r1, h / 2 - c], [r1, h / 2 - c], [r1 - c, h / 2], [r1 - c, h / 2], [0, h / 2]].map(q => new THREE.Vector2(Math.max(q[0], .001), q[1])), seg); g.computeVertexNormals(); return this.put(g.toNonIndexed(), mat, p, r, null, .6); }
   rod(r, len, mat, p, dir = 'x', seg = 16, r2) { return this.cyl(r, r2 ?? r, len, mat, p, dir === 'x' ? [0, 0, -Math.PI / 2] : dir === 'z' ? [Math.PI / 2, 0, 0] : null, seg, .35); }
   ball(r, mat, p, s, seg = 24) { return this.put(new THREE.SphereGeometry(r, seg, seg * .7 | 0), mat, p, null, s); }

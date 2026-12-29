@@ -70,7 +70,7 @@ const H = {
     for (const o of conns) if (o !== c && o.pilot?.id === p.id && o.ent) { out(o); o.send({ t: 'kicked' }); }
     const e = world[m.run === 1 ? 'salvage' : 'enter']({ name: p.name, tag: p.tag, mech: p.mech, rating: p.rating, paint: p.paint, arms: p.arms, armor: p.armor, shield: p.shield, special: p.special, conn: c, pilot: p }, m.d); if (!e) return c.send({ t: 'refused', m: 'All arenas in your division are full. Try again in a moment.' }); c.pilot = p; c.name = p.name; c.ent = e; c.in = true; c.since = Date.now();
   },
-  choose(c, m) { const e = c.ent; if (e?.crew && Number.isInteger(m.i) && e.room.phase === 'clear') e.crew.choose(e, m.i); }, // an upgrade in a Salvage Run
+  choose(c, m) { const e = c.ent; if (e?.crew && Number.isInteger(m.i) && (e.room.phase === 'clear' || e.room.phase === 'start')) e.crew.choose(e, m.i); }, // an upgrade in a Salvage Run
   exit(c) { const e = c.ent; if (e && !e.crew && !e.dead && e.bt > 0) return c.send({ t: 'busy' }); c.leave(); }, // no leaving in the middle of a fight
   scores(c) { if (c.open) c.send({ t: 'scores', list: store.top() }); },
   chat(c, m) { if (!c.open) return; const s = typeof m.m === 'string' ? m.m.replace(/[\p{C}]/gu, '').trim().slice(0, 140) : '', n = clean(m.n, 16) || 'Player'; if (!s || Date.now() < c.chatT) return; c.chatT = Date.now() + 700; const o = JSON.stringify({ t: 'chat', n: c.ent ? c.pilot.name : n, m: s }); for (const q of conns) if (q.open) q.raw(o); }
