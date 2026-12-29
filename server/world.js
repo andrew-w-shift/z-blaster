@@ -4,6 +4,7 @@ import { Room, makeEnt } from './room.js';
 import { recruit } from './bots.js';
 import { Feuds } from './feuds.js';
 import { Run } from './run.js';
+import { today } from '../public/shared/book.js';
 
 const D = [[0, -1], [1, 0], [0, 1], [-1, 0]], BOTS = Number(process.env.BOTS ?? 10), rand = (a, b) => a + Math.random() * (b - a); // BOTS: per division
 export class World {
@@ -15,7 +16,7 @@ export class World {
   // They can also choose a lower one, and stay in it whatever happens to their rating.
   enter(o, pick) { const own = divOf(o.rating); o.low = Number.isInteger(pick) && pick >= 0 && pick < own; o.div = o.low ? pick : own; const e = makeEnt(o), r = this.rooms[o.div].filter(q => this.space(q, true)).map(q => [q.ents.length - q.humans * 9 + (q.A.kind === 'rich' ? 3 : 0) + Math.random(), q]).sort((a, b) => a[0] - b[0])[0]?.[1]; if (!r) return null; this.space(r); r.add(e); return e; }
   // Salvage Run: with a team that still has room, or a new one.
-  salvage(o) { const top = o.pilot?.book?.r || 0; let r = this.runs.filter(r => r.open && r.risk <= top).sort((a, b) => b.crew.length - a.crew.length)[0]; if (!r) this.runs.push(r = new Run(this, Math.max(0, Math.min(top, Number.isInteger(o.risk) ? o.risk : 0)))); return r.enter(o); }
+  salvage(o) { const top = o.pilot?.book?.r || 0; const day = o.day ? today() : ''; let r = this.runs.filter(r => r.open && r.day === day && r.risk <= top).sort((a, b) => b.crew.length - a.crew.length)[0]; if (!r) this.runs.push(r = new Run(this, Math.max(0, Math.min(top, Number.isInteger(o.risk) ? o.risk : 0)), day)); return r.enter(o); }
   space(r, look) { if (r.ents.length < ROOM_MAX) return true; const b = r.ents.find(e => e.bot); if (!b) return false; if (!look) r.remove(b); return true; }
   move(e, i) {
     const from = e.room, x = from.x + D[i][0], y = from.y + D[i][1], div = e.bot || e.low ? from.div : divStay(e.rating, from.div), to = this.at(div, x, y); if (!to) return;

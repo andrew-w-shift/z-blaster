@@ -320,6 +320,8 @@ const BODY = {
 // Four ducted fans round a small gun
 // A bale of pressed scrap, dropped by the crane.
 export const SCRAP = b => { b.box(74, 54, 62, 'rust', [0, 27, 0], null, 5); for (const [x, y, z, r, m] of [[-20, 50, 12, .3, 'gun'], [18, 53, -14, -.4, 'A'], [30, 24, 22, .5, 'steel'], [-34, 22, -16, -.3, 'dark'], [4, 30, 31, .2, 'gun'], [-10, 26, -31, -.25, 'A']]) b.box(30, 18, 24, m, [x, y, z], [r, r * 2, r], 2.4); for (const z of [-20, 20]) b.box(77, 57, 4, 'dark', [0, 27, z], null, .8); b.box(4, 57, 65, 'dark', [0, 27, 0], null, .8).ring(8, 2, 'steel', [0, 62, 0], null, 24).cyl(12, 12, 8, 'gun', [28, 50, 10], [PI / 2, .3, 0], 24, 1).rod(2.4, 46, 'copper', [-8, 58, -6], 'x', 12); };
+// A cage with a mech locked up in it.
+export const CAGE = b => { b.box(74, 6, 74, 'dark', [0, 3, 0], null, 2).box(60, 3, 60, 'hazard', [0, 7, 0], null, .6); for (const z of [-22, 0, 22]) b.rod(1.7, 66, 'steel', [0, 66, z], 'x', 12); for (let i = 0; i < 4; i++) b.at([0, 0, 0], [0, i * PI / 2, 0], 1, () => { b.box(7, 62, 7, 'rust', [33, 34, 33], null, 1.4); for (const z of [-20, -7, 7, 20]) b.rod(1.7, 60, 'steel', [33, 34, z], 'y', 12); b.box(3, 5, 66, 'gun', [33, 36, 0], null, .8).box(7, 6, 74, 'rust', [33, 66, 0], null, 1.4).ball(3, 'glow', [33, 71, 33], null, 14); }); b.box(5, 15, 13, 'brass', [37, 36, 0], null, 1.6).ball(2, 'red', [40, 38, 0], [.6, 1, 1], 12); };
 // What stands in some rooms for you to use. The turret has a head that turns.
 const BASE = b => b.cyl(24, 28, 7, 'gun', [0, 3.5, 0], null, 8, 2).cyl(21, 21, 2, 'hazard', [0, 8, 0], null, 8, .5).cyl(18, 18, 2.4, 'dark', [0, 9, 0], null, 30, .6);
 export const TOOL = {

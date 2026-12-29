@@ -1,5 +1,5 @@
 // Every number that shapes the game lives here. Server and browser both load this file.
-export const VERSION = 14;                        // raise this when a change would stop older copies of the game from playing together
+export const VERSION = 15;                        // raise this when a change would stop older copies of the game from playing together
 export const TICK = 40, DT = 1 / TICK, SNAP_EVERY = 2;
 export const W = 1200, H = 760, GATE = 34;       // arena size, half-width of a gate plate
 export const GRID = 3, ROOM_MAX = 8;             // each division is a 3 x 3 block of arenas
@@ -70,7 +70,7 @@ export const PAINTS = [ // div: the division you must have reached. goal: the go
   { id: 'steel', name: 'Grey', div: 0, b: '#6f7376' }, { id: 'sand', name: 'Sand', div: 0, b: '#a08c66' }, { id: 'olive', name: 'Olive', div: 1, b: '#5f6a34' }, { id: 'blue', name: 'Blue', div: 1, b: '#2f5779' },
   { id: 'red', name: 'Red', div: 2, b: '#8f2f22' }, { id: 'yellow', name: 'Yellow', div: 3, b: '#c79a22' }, { id: 'white', name: 'White', div: 4, b: '#c9c6bb' }, { id: 'black', name: 'Black', div: 5, b: '#1d1e20' },
   { id: 'orange', name: 'Orange', goal: 'courier', b: '#b9561a' }, { id: 'teal', name: 'Teal', goal: 'full', b: '#1d6f6c' }, { id: 'navy', name: 'Navy', goal: 'elite', b: '#22305a' }, { id: 'maroon', name: 'Maroon', goal: 'solo', b: '#551b20' },
-  { id: 'brass', name: 'Brass', goal: 'bosses', b: '#8a6a2e' }, { id: 'purple', name: 'Purple', goal: 'risk', b: '#5a3c80' }, { id: 'mint', name: 'Mint', goal: 'scrap', b: '#7fae93' }, { id: 'pink', name: 'Pink', goal: 'guns', b: '#b8607e' }, { id: 'gold', name: 'Gold', goal: 'top', b: '#e2b13c' }
+  { id: 'brass', name: 'Brass', goal: 'bosses', b: '#8a6a2e' }, { id: 'purple', name: 'Purple', goal: 'risk', b: '#5a3c80' }, { id: 'mint', name: 'Mint', goal: 'scrap', b: '#7fae93' }, { id: 'pink', name: 'Pink', goal: 'guns', b: '#b8607e' }, { id: 'rust', name: 'Rust', goal: 'day', b: '#7d3d1e' }, { id: 'pine', name: 'Pine', goal: 'mate', b: '#1f4a34' }, { id: 'gold', name: 'Gold', goal: 'top', b: '#e2b13c' }
 ];
 
 // Skill rating. Destroying a mech raises it, being destroyed lowers it. It decides which division you fight in.

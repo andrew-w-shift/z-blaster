@@ -1,6 +1,6 @@
 // What a player keeps from one Salvage Run to the next: the logbook, goals, things to start with and danger levels.
 import { WEAPONS } from './defs.js';
-import { ROUTES, EXTRA, GOLD, PACT, DUO, APEX, MORE, WILD, BOSSES, SECTORS, CRATES } from './run.js';
+import { ROUTES, EXTRA, GOLD, PACT, DUO, APEX, MORE, WILD, BOSSES, PLACES, FIRST, SECTORS, CRATES } from './run.js';
 
 /* ---------- danger levels ---------- */
 // Beating the boss of the last sector opens the next level. Each level adds its rule to those before it.
@@ -14,6 +14,19 @@ export const KITS = {
   wing: { name: 'Wingman', pic: 'drone', text: 'You start with a Drone.', give: ['drone'] }, saws: { name: 'Sharp company', pic: 'blades', text: 'You start with two Blades.', give: ['blades', 'blades'] },
   deal: { name: 'Early bargain', pic: 'glass', text: 'You choose a bargain before the first room.', offers: ['pact'] }, spare: { name: 'Second chance', pic: 'spare', text: 'You start with a Spare mech.', give: ['spare'] }
 };
+
+/* ---------- the run of the day ---------- */
+// Everyone gets the same one: a weapon, something good, something bad, one place for all of it, and the bosses in a fixed order.
+export const GIFTS = {
+  drones: { text: 'You start with two Drones and a Missile rack.', give: ['drone', 'drone', 'rack'] }, spare: { text: 'You start with two Spare mechs.', give: ['spare', 'spare'] }, guns: { text: 'You choose a second weapon before the first room.', offers: ['gun'] },
+  gold: { text: 'The first upgrade after every fight is a strong one.' }, mate: { text: 'A teammate is with you from the start.' }, tools: { text: 'There is something to use in every fight.' }, deals: { text: 'You choose two bargains before the first room.', offers: ['pact', 'pact'] }
+};
+export const DAILY = ['swarm', 'fast', 'rain', 'bombs', 'big', 'dark', 'split', 'turbo', 'again']; // the twists it can have
+export const today = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
+export function dayOf(key) {
+  let n = 2166136261; for (const c of key) n = Math.imul(n ^ c.charCodeAt(0), 16777619); const rnd = () => { n = n + 0x6d2b79f5 | 0; let t = Math.imul(n ^ n >>> 15, 1 | n); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }, one = L => L[Math.floor(rnd() * L.length)];
+  const gun = one(FIRST), gift = one(Object.keys(GIFTS)), twist = one(DAILY), place = one(Object.keys(PLACES)), L = Object.keys(BOSSES).filter(id => !BOSSES[id].last), bosses = []; while (L.length) bosses.push(L.splice(Math.floor(rnd() * L.length), 1)[0]); return { gun, gift, twist, place, bosses };
+}
 
 /* ---------- goals ---------- */
 // ok(s): reached? s describes the room you have just finished, or the upgrade you have just taken. n(b): how far you are, out of `of`.
@@ -31,6 +44,7 @@ export const GOALS = {
   vault: { name: 'Empty shelves', text: 'Break all ' + CRATES + ' crates in one storage room.', ok: s => s.at === 'clear' && s.type === 'vault' && s.broken >= CRATES }, hold: { name: 'Untouched', text: 'Hold out for 40 seconds without losing any health.', ok: s => s.at === 'clear' && s.type === 'hold' && !s.lost },
   close: { name: 'Close call', text: 'Clear a room with less than 5 health left.', ok: s => s.at === 'clear' && s.type !== 'start' && s.hp < 5 && s.hp > 0 }, deep: { name: 'Sector 5', text: 'Reach sector 5.', ok: s => s.sector > 4 },
   cart: { name: 'Express', text: 'Push a cart across without an enemy ever stopping it.', ok: s => s.at === 'clear' && s.type === 'cart' && !s.stops },
+  day: { name: 'Run of the day', text: 'Destroy the boss of sector 2 in a run of the day.', paint: 'rust', ok: s => boss(s) && s.sector > 1 && !!s.day }, mate: { name: 'Not alone', text: 'Destroy a boss together with a teammate you have freed.', paint: 'pine', ok: s => boss(s) && s.mate },
   crew: { name: 'Repair crew', text: 'Get three teammates back on their feet.', of: 3, n: b => b.k.help || 0 }, all: { name: 'Seen it all', text: 'Find every upgrade in the logbook.', of: Object.keys(MORE).length, n: b => b.x.length }
 };
 export const reached = (id, b, s) => { const G = GOALS[id]; return G.n ? G.n(b) >= G.of : !!s && !!G.ok(s); };
