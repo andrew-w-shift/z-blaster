@@ -287,7 +287,7 @@ export const BOSSES = { crusher: { name: 'Crusher', list: ['crusher'] }, hive: {
 // What a boss can be fitted with from sector 2 on. It shows on its roof. every: seconds between two uses, not: bosses it makes no sense on
 export const MODS = {
   mortars: { name: 'Mortars', text: 'Drops shells near you all the time', every: 5.4 }, oil: { name: 'Burning oil', text: 'Leaves a trail of fire', every: .12, not: ['tower'] }, mines: { name: 'Mine rack', text: 'Leaves bombs behind', every: 2.3, not: ['tower'] },
-  wasps: { name: 'Wasps', text: 'Keeps sending Wasps', every: 11 }, volt: { name: 'Lightning', text: 'Lightning runs along the floor towards you', every: 5.8 }, spikes: { name: 'Spikes', text: 'Fires a ring of spikes', every: 4.8 },
+  wasps: { name: 'Wasps', text: 'New ones keep coming', every: 11 }, volt: { name: 'Lightning', text: 'Runs along the floor towards you', every: 5.8 }, spikes: { name: 'Spikes', text: 'Fires them in every direction', every: 4.8 },
   nest: { name: 'Crawler nest', text: 'Crawlers climb out as it gets damaged', every: .5 }, armor: { name: 'Extra armor', text: 'Can take a third more damage', every: 9e9 }, motor: { name: 'Second engine', text: 'Moves a third faster', every: 9e9, not: ['tower', 'engine', 'digger'] }
 };
 // The sectors. Each has its own floor and its own danger, which hurts enemies as well as you.
